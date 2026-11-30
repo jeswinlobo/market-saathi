@@ -81,6 +81,15 @@ test('keyless customer and staff flow', { timeout: 20000 }, async (fixture) => {
   assert.equal(new Set(codes).size, codes.length);
   assert.deepEqual(products.find(({ id }) => id === 'good-day').compartments, ['A1', 'A2', 'A3', 'A4']);
 
+  const receipt = await request('/api/checkout', 'POST', { items: [{ id: 'good-day', quantity: 12 }] });
+  assert.equal(receipt.total, 480);
+  assert.equal(receipt.lines[0].unitPrice, 40);
+  const soldOut = await fetch(origin + '/api/checkout', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items: [{ id: 'shampoo', quantity: 1 }] }),
+  });
+  assert.equal(soldOut.status, 409);
+
   const english = await ask('staff-a', 'Where are the Good Day biscuits?', 'en-IN');
   assert.equal(english.shelf, 'A1');
   const chocolate = await ask('staff-a', 'Where is the chocolate?', 'en-IN');

@@ -21,6 +21,7 @@
       <button class="toolbar-button" type="button" id="view-toggle" aria-pressed="false" hidden><span class="icon icon-grid" aria-hidden="true"></span>Overview</button>
       <button class="toolbar-button" type="button" id="directory-toggle" aria-controls="directory" aria-expanded="false"><span class="icon icon-map" aria-hidden="true"></span>Directory</button>
       <button class="toolbar-button" type="button" id="assistant-toggle" aria-controls="assistant" aria-expanded="false">Voice tools</button>
+      <button class="toolbar-button" type="button" id="basket-toggle" aria-controls="basket-panel" aria-expanded="false">Basket · 0</button>
       <span class="service-state" id="service-state"><i></i><span>Loading store</span></span>
       <label class="language-control" for="language"><span class="icon icon-language" aria-hidden="true">अ</span><span>Speak in</span><select id="language" aria-label="Speak in"><option value="auto">Auto-detect</option><option value="ml-IN" lang="ml">മലയാളം</option><option value="en-IN" lang="en">English</option><option value="kn-IN" lang="kn">ಕನ್ನಡ</option><option value="hi-IN" lang="hi">हिन्दी</option><option value="ta-IN" lang="ta">தமிழ்</option><option value="te-IN" lang="te">తెలుగు</option><option value="bn-IN" lang="bn">বাংলা</option><option value="mr-IN" lang="mr">मराठी</option><option value="gu-IN" lang="gu">ગુજરાતી</option><option value="pa-IN" lang="pa">ਪੰਜਾਬੀ</option><option value="od-IN" lang="or">ଓଡ଼ିଆ</option></select></label>
     </div>
@@ -51,6 +52,7 @@
           <header><strong id="compartment-code"></strong><span id="compartment-zone"></span><button type="button" id="compartment-close" aria-label="Exit shelf inspection">×</button></header>
           <h2 id="compartment-product"></h2>
           <p id="compartment-stock"></p>
+          <button type="button" id="buy-item" class="purchase-action">Add to basket <kbd>G</kbd></button>
           <div id="compartment-tabs" class="compartment-tabs" role="group" aria-label="Product compartments"></div>
         </aside>
         <p id="arrival-status" class="visually-hidden" role="status"></p>
@@ -75,6 +77,12 @@
       </nav>
     </section>
 
+    <aside id="basket-panel" aria-label="Shopping basket" hidden>
+      <header><h2 id="basket-title">Your basket</h2><button type="button" id="basket-close" aria-label="Close basket">×</button></header>
+      <div id="basket-lines"></div><strong id="basket-total"></strong>
+      <p id="basket-message" role="status"></p>
+      <button id="basket-action" class="purchase-action" type="button" hidden></button>
+    </aside>
     <aside class="assistant" id="assistant" aria-label="Voice assistant" hidden>
       <div class="assistant-heading"><span class="assistant-icon" aria-hidden="true"><span class="icon icon-wave"><i></i><i></i><i></i><i></i><i></i></span></span><div><h2 id="assistant-title">Voice tools</h2><p id="engine-caption">Checking voice availability</p></div><button type="button" class="guide-close" id="assistant-close" aria-label="Close voice panel">×</button></div>
       <div class="assistant-body">

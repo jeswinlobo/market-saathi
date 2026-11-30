@@ -1320,11 +1320,29 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     camera.lookAt(aim);
   }
 
+  let pickup = null;
+  function animatePickup() {
+    if (!inspectedShelf || reducedMotion) return;
+    pickup?.part.removeFromParent();
+    const { rack, center, y, item } = inspectedShelf;
+    packageMesh(world, item, rack.position.x + center, y + 0.05, rack.position.z + 0.43, 0, 0.48);
+    const { part } = loosePackages.pop();
+    pickup = { part, origin: part.position.clone(), start: performance.now() };
+  }
+
   function draw(now) {
     if (disposed) return;
     const dt = Math.min(0.05, (now - (lastTime || now)) / 1000);
     const time = now / 1000;
     lastTime = now;
+    if (pickup) {
+      const t = Math.min(1, Math.max(0, (now - pickup.start) / 630));
+      const { part, origin } = pickup;
+      part.position.set(origin.x + t * 0.46, origin.y + Math.sin(t * Math.PI) * 0.37 - t * t * 0.65, origin.z + t * 1.05);
+      part.rotation.z = -0.32 * t;
+      part.scale.setScalar(1 - t * t);
+      if (t === 1) { part.removeFromParent(); pickup = null; }
+    }
     updatePeople(dt, time);
     lookForTarget();
     updateShelfProximity();
@@ -1371,6 +1389,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
   onReady();
 
   return {
+    animatePickup,
     selectTarget,
     highlightShelf,
     inspectShelf,

@@ -188,6 +188,8 @@ function updateTargetLanguage() {
 
 function showTarget(target) {
   state.target = target;
+  if (cart.size && target?.type === 'cashier' && !state.inspected) openBasket();
+  renderBasket();
   byId('target-name').textContent = target?.name ?? 'Choose who to ask';
   byId('target-card').dataset.kind = target?.type ?? '';
   updateTargetLanguage();
@@ -637,6 +639,7 @@ function drawCompartment() {
   if (!item) return;
   const live = state.products.find(({ id }) => id === item.id) ?? item;
   const stock = byId('compartment-stock');
+  byId('buy-item').disabled = !live.available || paying || (cart.get(live.id) ?? 0) >= 99;
   stock.dataset.available = String(live.available);
   const price = Number.isFinite(live.price) ? ` · ₹${live.price}` : '';
   stock.textContent = live.available ? `In stock${price}` : 'Out of stock';
@@ -1004,6 +1007,7 @@ for (const button of document.querySelectorAll('[data-direction]')) {
 
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
+    if (!basketPanel.hidden) { openBasket(false); return; }
     if (!directory.hidden) { setDirectory(false); directoryToggle.focus(); }
     else if (!guide.hidden && guide.contains(document.activeElement)) toggleGuide(false);
     else if (state.inspected) state.scene?.inspectShelf();
@@ -1018,5 +1022,114 @@ window.addEventListener('keydown', (event) => {
   }
 }, true);
 
+const cart = new Map();
+const basketPanel = byId('basket-panel');
+let receipt = null;
+let paying = false;
+let basketError = '';
+
+function openBasket(open = true) {
+  basketPanel.hidden = !open;
+  byId('basket-toggle').setAttribute('aria-expanded', String(open));
+  if (open) renderBasket();
+}
+
+function renderBasket() {
+  const units = [...cart.values()].reduce((sum, quantity) => sum + quantity, 0);
+  byId('basket-toggle').textContent = `Basket · ${units}`;
+  if (basketPanel.hidden) return;
+  byId('basket-title').textContent = receipt ? 'Purchase complete' : 'Your basket';
+  const lines = byId('basket-lines');
+  lines.replaceChildren();
+  const entries = [...cart].map(([id, quantity]) => ({ product: state.products.find((item) => item.id === id), quantity }));
+  const subtotal = entries.reduce((sum, { product, quantity }) => sum + product.price * quantity, 0);
+  let total = 0;
+  const rows = receipt?.lines ?? entries.map(({ product, quantity }) => {
+    const price = product.offer && subtotal >= product.offer.minimumBasket ? product.offer.price : product.price;
+    return { id: product.id, name: product.name, quantity, amount: price * quantity };
+  });
+  for (const row of rows) {
+    total += row.amount;
+    const line = document.createElement('div');
+    const amount = document.createElement('strong');
+    amount.textContent = `₹${row.amount}`;
+    line.append(`${row.quantity} × ${row.name}`, amount);
+    if (!receipt) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = '−';
+      remove.disabled = paying;
+      remove.setAttribute('aria-label', `Remove one ${row.name}`);
+      remove.onclick = () => {
+        if (row.quantity === 1) cart.delete(row.id); else cart.set(row.id, row.quantity - 1);
+        basketError = '';
+        renderBasket();
+        drawCompartment();
+      };
+      line.append(remove);
+    }
+    lines.append(line);
+  }
+  byId('basket-total').textContent = rows.length ? `${receipt ? 'Paid' : 'Total'} ₹${total}` : '';
+  const atTill = state.target?.type === 'cashier' && !state.inspected;
+  byId('basket-message').textContent = basketError || (receipt ? 'Thank you for shopping at Mall Saathi.' : !units ? 'Inspect a shelf and press G to add an item.' : atTill ? 'Ready to check out.' : 'Bring your basket to the cashier near the entrance.');
+  const action = byId('basket-action');
+  action.hidden = !units;
+  action.disabled = paying;
+  action.textContent = paying ? 'Scanning items…' : atTill ? 'Finish purchase (P)' : 'Go to cashier';
+}
+
+function addItem() {
+  const item = state.products.find(({ id }) => id === state.inspected?.id);
+  if (!item?.available || paying || (cart.get(item.id) ?? 0) >= 99) return;
+  cart.set(item.id, (cart.get(item.id) ?? 0) + 1);
+  receipt = null;
+  basketError = '';
+  state.scene?.animatePickup();
+  renderBasket();
+  drawCompartment();
+}
+
+async function checkout() {
+  if (paying || !cart.size) return;
+  if (state.inspected) state.scene?.inspectShelf();
+  if (state.target?.type !== 'cashier') {
+    chooseTarget('cashier');
+    renderBasket();
+    return;
+  }
+  paying = true;
+  basketError = '';
+  renderBasket();
+  try {
+    const response = await fetch('/api/checkout', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: [...cart].map(([id, quantity]) => ({ id, quantity })) }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Checkout failed.');
+    receipt = result;
+    cart.clear();
+    basketPanel.classList.remove('receipt-ready');
+    requestAnimationFrame(() => basketPanel.classList.add('receipt-ready'));
+  } catch (error) {
+    basketError = error.message;
+  } finally {
+    paying = false;
+    openBasket();
+    drawCompartment();
+  }
+}
+
+byId('buy-item').onclick = addItem;
+byId('basket-toggle').onclick = () => openBasket(basketPanel.hidden);
+byId('basket-close').onclick = () => openBasket(false);
+byId('basket-action').onclick = checkout;
+window.addEventListener('keydown', (event) => {
+  if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (event.key.toLowerCase() === 'g' && state.inspected) addItem();
+  if (event.key.toLowerCase() === 'p' && state.target?.type === 'cashier' && !state.inspected) void checkout();
+});
 window.speechSynthesis?.getVoices();
 void boot();

@@ -315,6 +315,26 @@ async function handle(request, response) {
   if (request.method === 'GET' && path === '/api/catalog') {
     return sendJson(response, 200, { products });
   }
+  if (request.method === 'POST' && path === '/api/checkout') {
+    const { items } = await readJson(request);
+    if (!Array.isArray(items) || !items.length || items.length > products.length) throw new HttpError(400, 'Choose items for your basket.');
+    const seen = new Set();
+    const lines = items.map((entry) => {
+      const product = products.find(({ id }) => id === entry?.id);
+      if (!product || seen.has(product.id) || !Number.isInteger(entry.quantity) || entry.quantity < 1 || entry.quantity > 99) {
+        throw new HttpError(400, 'Invalid basket quantity or product.');
+      }
+      if (!product.available) throw new HttpError(409, `${product.name} is sold out. Remove it to continue.`);
+      seen.add(product.id);
+      return { product, quantity: entry.quantity };
+    });
+    const subtotal = lines.reduce((sum, { product, quantity }) => sum + product.price * quantity, 0);
+    const receipt = lines.map(({ product, quantity }) => {
+      const unitPrice = product.offer && subtotal >= product.offer.minimumBasket ? product.offer.price : product.price;
+      return { name: product.name, quantity, unitPrice, amount: unitPrice * quantity };
+    });
+    return sendJson(response, 200, { lines: receipt, total: receipt.reduce((sum, line) => sum + line.amount, 0) });
+  }
   if (request.method === 'PATCH' && path === '/api/inventory') {
     const { productId, available } = await readJson(request);
     if (typeof available !== 'boolean') throw new HttpError(400, 'Choose an in-stock or out-of-stock status.');

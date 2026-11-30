@@ -42,6 +42,8 @@ Record the live microphone flow with a configured Sarvam key if you have one. Th
 
 The four departments each have two racks and a walk-up kiosk. Every product has four individually labeled compartments. Good Day Biscuits occupy **A1–A4** in Snacks & Bakery. Staff and kiosks send shoppers to the first compartment for each available product. Stock changes apply to all four compartments for that product.
 
+To shop, inspect a product and press **G** or **Add to basket**. Open **Basket** to review quantities or remove an item. Walk to the cashier near the entrance or choose **Go to cashier**, then press **P** to finish the simulated purchase. The receipt uses current catalog prices and qualifying offers.
+
 The default view follows the shopper at aisle level. Press **F** near a product or select it in **Directory** to inspect the labels up close. Select a compartment code to focus on that shelf and press **Escape** to return to walking. Use **Overview** for the full floor plan.
 
 ### Try more languages
