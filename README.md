@@ -8,7 +8,7 @@ Mall Saathi is a full-screen 3D supermarket with a multilingual voice kiosk at t
 docker compose up
 ```
 
-Open `http://localhost:3000`. Three.js r183 is included under `public/vendor`, along with its MIT license. The app has no npm install step and does not need a `.env` file to boot. The first Docker build needs to pull the Node image unless it's already cached.
+Open `http://localhost:3000`. Three.js r183 is included under `public/vendor`, along with its MIT license. The app has no npm install step and does not need a `.env` file to boot. The first Docker build needs to pull the Node image unless it's already cached. Compose checks the store's configuration endpoint for readiness. For a detached startup that waits until the app is ready, use `docker compose up --wait`.
 
 For development with Node.js 22 or later:
 
