@@ -403,6 +403,7 @@ body { background: #799587; }
   .dept-letter { flex-basis: 19px; height: 23px; }
   .dept small { font-size: .59rem; }
   .assistant, .directory, .guided-demo { top: calc(max(var(--hud-inset), env(safe-area-inset-top)) + 74px); max-height: calc(100dvh - 2 * var(--hud-inset) - 170px); }
+  .guided-demo { z-index: 8; }
   .notice { top: calc(max(var(--hud-inset), env(safe-area-inset-top)) + 78px); }
 }
 @media (pointer: coarse) {
@@ -410,5 +411,9 @@ body { background: #799587; }
   .scene-keys, .scene-near kbd { display: none; }
   .store-viewport.is-at-kiosk .dpad { bottom: calc(max(var(--hud-inset), env(safe-area-inset-bottom)) + 158px); }
   .language-shortcuts button, .play-reply { min-height: 40px; }
+}
+@media (max-width: 650px) and (pointer: coarse) {
+  .scene-near, .walk-hint { bottom: calc(max(var(--hud-inset), env(safe-area-inset-bottom)) + 176px); }
+  .store-viewport.is-at-kiosk .dpad { bottom: calc(max(var(--hud-inset), env(safe-area-inset-bottom)) + 80px); }
 }
 @media (prefers-reduced-motion: reduce) { .mic, .talk.is-listening .mic-halo { transition: none; animation: none; } }

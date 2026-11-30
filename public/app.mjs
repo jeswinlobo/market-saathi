@@ -683,7 +683,9 @@ function toggleGuide(open, trigger = null) {
     renderGuide();
     byId('guide-title').focus({ preventScroll: true });
   } else if (guide.contains(document.activeElement)) {
-    state.guide.trigger?.focus();
+    if (assistant.hidden) setAssistant('tools');
+    const focusTarget = assistant.dataset.mode === 'reply' ? byId('assistant-close') : state.guide.trigger;
+    focusTarget?.focus();
   }
 }
 
