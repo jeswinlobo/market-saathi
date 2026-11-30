@@ -1,0 +1,8 @@
+services:
+  mall-saathi:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      SARVAM_API_KEY: "${SARVAM_API_KEY:-}"
+      MALL_SAATHI_PUBLIC_DEMO: "${MALL_SAATHI_PUBLIC_DEMO:-0}"

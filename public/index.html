@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b241e">
+  <meta name="description" content="Explore a supermarket and find products in your language with Mall Saathi.">
+  <title>Mall Saathi — Supermarket voice guide</title>
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="identity" href="/" aria-label="Mall Saathi home">
+      <span class="brand-icon" aria-hidden="true"><span class="icon icon-shop"></span></span>
+      <span><span class="brand">Mall Saathi<span>.</span></span><span class="brand-caption">Supermarket</span></span>
+    </a>
+    <div class="top-controls">
+      <button class="toolbar-button" type="button" id="view-toggle" aria-pressed="false" hidden><span class="icon icon-grid" aria-hidden="true"></span>Overview</button>
+      <button class="toolbar-button" type="button" id="directory-toggle" aria-controls="directory" aria-expanded="false"><span class="icon icon-map" aria-hidden="true"></span>Directory</button>
+      <button class="toolbar-button" type="button" id="assistant-toggle" aria-controls="assistant" aria-expanded="false">Voice tools</button>
+      <span class="service-state" id="service-state"><i></i><span>Loading store</span></span>
+      <label class="language-control" for="language"><span class="icon icon-language" aria-hidden="true">अ</span><span>Speak in</span><select id="language" aria-label="Speak in"><option value="auto">Auto-detect</option><option value="ml-IN" lang="ml">മലയാളം</option><option value="en-IN" lang="en">English</option><option value="kn-IN" lang="kn">ಕನ್ನಡ</option><option value="hi-IN" lang="hi">हिन्दी</option><option value="ta-IN" lang="ta">தமிழ்</option><option value="te-IN" lang="te">తెలుగు</option><option value="bn-IN" lang="bn">বাংলা</option><option value="mr-IN" lang="mr">मराठी</option><option value="gu-IN" lang="gu">ગુજરાતી</option><option value="pa-IN" lang="pa">ਪੰਜਾਬੀ</option><option value="od-IN" lang="or">ଓଡ଼ିଆ</option></select></label>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <section class="store-card" aria-label="Supermarket floor">
+      <section class="guided-demo" id="guided-demo" aria-labelledby="guide-title" hidden>
+        <div class="guide-top"><ol class="guide-steps" aria-label="Demo steps"><li data-guide-step="0"><b>1</b><span>Staff</span></li><li data-guide-step="1"><b>2</b><span>Kiosk</span></li><li data-guide-step="2"><b>3</b><span>Stock &amp; offers</span></li><li data-guide-step="3"><b>4</b><span>Get help</span></li></ol><button type="button" class="guide-close" id="guide-close" aria-label="Close guided demo">×</button></div>
+        <div class="guide-content">
+          <div class="guide-copy"><h2 id="guide-title" tabindex="-1">Ask an employee</h2><p id="guide-description"></p><p id="guide-example" class="guide-example" hidden></p><p id="guide-result" class="guide-result" role="status" aria-live="polite" hidden></p><a href="/staff.html" target="_blank" rel="noopener" id="guide-staff-link" hidden>Open staff console<span class="visually-hidden"> in a new tab</span></a></div>
+          <div class="guide-actions"><button type="button" class="guide-action" id="guide-action">Ask the employee</button><button type="button" class="guide-secondary" id="guide-alternative" hidden></button><button type="button" class="guide-secondary" id="guide-skip">Skip</button></div>
+        </div>
+      </section>
+      <div class="store-viewport" id="store-viewport">
+        <div id="store-scene" class="store-scene" tabindex="0" aria-label="3D supermarket" aria-describedby="store-controls-description"></div>
+        <p id="store-controls-description" class="visually-hidden">Use the arrow keys or W A S D to move. Approach an employee or kiosk and press E or tap Talk to speak. Press F near a shelf to inspect its compartments.</p>
+        <div class="scene-loading" id="scene-loading"><span class="loading-mark" aria-hidden="true"><span class="icon icon-shop"></span></span><strong>Opening the supermarket</strong><p>Loading shelves and kiosks…</p></div>
+        <div class="floor-status"><span class="view-label" id="view-label"><span></span> SHOPPER VIEW</span><span id="floor-context" hidden></span></div>
+        <p id="notice" class="notice" role="status" hidden></p>
+        <div class="walk-hint" id="walk-hint" hidden><span class="icon icon-pin" aria-hidden="true"></span>Walk up to an employee or kiosk</div>
+        <div class="scene-near" id="scene-near" hidden>
+          <div class="world-welcome" id="scene-welcome" hidden><div><strong id="scene-greeting">Welcome</strong><span id="scene-welcome-name"></span></div><p id="scene-welcome-language"></p></div>
+          <button type="button" id="scene-interact" aria-pressed="false"><span class="world-mic"><span class="icon icon-mic" aria-hidden="true"></span></span><span class="world-action"><strong id="scene-near-text">Talk to nearby staff</strong><small id="scene-near-hint">Press E or tap to start</small></span><kbd aria-hidden="true">E</kbd></button>
+        </div>
+        <button type="button" class="inspect-near" id="inspect-near" hidden><kbd>F</kbd><span>Inspect shelf</span></button>
+        <aside class="compartment-card" id="compartment-card" aria-labelledby="compartment-product" hidden>
+          <header><strong id="compartment-code"></strong><span id="compartment-zone"></span><button type="button" id="compartment-close" aria-label="Exit shelf inspection">×</button></header>
+          <h2 id="compartment-product"></h2>
+          <p id="compartment-stock"></p>
+          <div id="compartment-tabs" class="compartment-tabs" role="group" aria-label="Product compartments"></div>
+        </aside>
+        <p id="arrival-status" class="visually-hidden" role="status"></p>
+        <div class="floor-map" aria-label="Shopper position">
+          <div class="map-heading"><span>Store map</span><span aria-label="North">N ↑</span></div>
+          <div class="map-floor" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><i id="shopper-map-dot"></i></div>
+        </div>
+        <div class="scene-keys" aria-label="Keyboard controls"><span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> Move</span><span><kbd>E</kbd> Talk</span><span><kbd>F</kbd> Inspect</span></div>
+        <div class="dpad" aria-label="Touch movement controls">
+          <button type="button" data-direction="up" aria-label="Move forward">↑</button><button type="button" data-direction="left" aria-label="Move left">←</button><button type="button" data-direction="down" aria-label="Move back">↓</button><button type="button" data-direction="right" aria-label="Move right">→</button>
+        </div>
+        <div class="directory" id="directory" hidden>
+          <header><div><h2>Shelf directory</h2><p>Select a product to inspect its compartments.</p></div><button type="button" id="directory-close" aria-label="Close shelf directory">×</button></header>
+          <div id="directory-sections" class="directory-sections"></div>
+        </div>
+      </div>
+      <nav class="departments" aria-label="Visit a department kiosk">
+        <button type="button" data-target="kiosk-a" class="dept dept-a"><span class="dept-letter">A</span><span>Snacks &amp; Bakery<small hidden></small></span></button>
+        <button type="button" data-target="kiosk-b" class="dept dept-b"><span class="dept-letter">B</span><span>Kitchen Essentials<small hidden></small></span></button>
+        <button type="button" data-target="kiosk-c" class="dept dept-c"><span class="dept-letter">C</span><span>Dry Fruits &amp; Nuts<small hidden></small></span></button>
+        <button type="button" data-target="kiosk-d" class="dept dept-d"><span class="dept-letter">D</span><span>Personal Care<small hidden></small></span></button>
+      </nav>
+    </section>
+
+    <aside class="assistant" id="assistant" aria-label="Voice assistant" hidden>
+      <div class="assistant-heading"><span class="assistant-icon" aria-hidden="true"><span class="icon icon-wave"><i></i><i></i><i></i><i></i><i></i></span></span><div><h2 id="assistant-title">Voice tools</h2><p id="engine-caption">Checking voice availability</p></div><button type="button" class="guide-close" id="assistant-close" aria-label="Close voice panel">×</button></div>
+      <div class="assistant-body">
+        <div class="language-shortcuts" aria-label="Language shortcuts"><button type="button" data-language="ml-IN" lang="ml" aria-pressed="false">മലയാളം</button><button type="button" data-language="kn-IN" lang="kn" aria-pressed="false">ಕನ್ನಡ</button><button type="button" data-language="hi-IN" lang="hi" aria-pressed="false">हिन्दी</button></div>
+        <div class="target-card" id="target-card"><span class="target-icon" aria-hidden="true"><span class="icon icon-pin"></span></span><div><strong id="target-name">Choose who to ask</strong><small id="target-help">Walk to a person or kiosk, or use a shortcut.</small></div><span class="target-indicator" id="target-indicator" hidden></span></div>
+        <div class="target-shortcuts" aria-label="Walk-up shortcuts"><button type="button" class="shortcut visit-choice" data-target="staff-a"><strong>Visit staff</strong><small>English only</small></button><button type="button" class="shortcut visit-choice visit-kiosk" data-target="kiosk-a"><strong>Visit a kiosk</strong><small>Your language</small></button></div>
+
+        <div class="talk" id="talk">
+          <div class="mic-halo"><button type="button" id="mic" class="mic" aria-label="Start microphone"><span class="icon icon-mic" aria-hidden="true"></span></button></div>
+          <strong id="mic-title">Tap to speak</strong><span id="mic-subtitle">Or press <kbd>E</kbd> when nearby</span>
+        </div>
+
+        <div class="conversation" id="conversation" aria-live="polite" hidden>
+          <div class="question" id="question" hidden><small>You asked</small><p id="question-text"></p></div>
+          <div class="answer" id="answer" hidden>
+            <header><span><span id="answer-source" class="answer-source"></span><span id="answer-status"></span></span><button type="button" id="replay-answer" class="play-reply"><span aria-hidden="true">▶</span> Hear reply</button></header>
+            <p id="answer-text"></p><div class="answer-details" id="answer-details" hidden><span id="answer-price"></span><span id="answer-offer" hidden></span></div><audio id="reply-audio" class="reply-audio" controls preload="none" aria-label="Store reply audio" hidden></audio><small class="audio-source" id="audio-source" hidden>Bundled demo audio</small><button type="button" id="show-shelf" class="shelf-button" hidden></button>
+          </div>
+        </div>
+
+        <form id="ask-form" class="ask-form">
+          <input type="text" id="ask-input" aria-label="Type a question" placeholder="Or type your question…" maxlength="240" autocomplete="off">
+          <button type="submit">Ask</button>
+        </form>
+
+        <div class="staff-help" id="staff-help" hidden>
+          <button type="button" id="request-staff" class="shortcut">Request staff help</button>
+          <p id="help-status" role="status" aria-live="polite" hidden></p>
+        </div>
+
+        <div class="samples">
+          <h3>Try a sample <span id="sample-language" lang="ml">മലയാളം</span></h3>
+          <button type="button" id="guide-toggle" class="sample-story" aria-controls="guided-demo" aria-expanded="false"><span class="sample-play" aria-hidden="true">▶</span><span>Guided demo</span></button>
+          <div class="sample-links"><button type="button" data-sample="location">Find Good Day biscuits</button><button type="button" data-sample="unavailable">Check sold-out shampoo</button><button type="button" data-sample="offer">Check a biscuit offer</button></div>
+        </div>
+        <a class="staff-console-link" href="/staff.html">Staff console ↗</a>
+      </div>
+    </aside>
+  </main>
+
+</body>
+</html>

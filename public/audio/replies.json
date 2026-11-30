@@ -1,0 +1,40 @@
+{
+  "source": "Prerecorded demo replies synthesized with Piper 1.8. Exact response text is recorded for safe matching.",
+  "attribution": {
+    "en-IN": {
+      "model": "en_US-lessac-medium",
+      "modelCard": "https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/lessac/medium/MODEL_CARD"
+    },
+    "ml-IN": {
+      "model": "ml_IN-arjun-medium",
+      "modelCard": "https://huggingface.co/rhasspy/piper-voices/blob/main/ml/ml_IN/arjun/medium/MODEL_CARD"
+    }
+  },
+  "clips": [
+    {
+      "file": "staff-refusal.wav",
+      "language": "en-IN",
+      "text": "Sorry, I don't understand. I speak English. The multilingual kiosk can help you."
+    },
+    {
+      "file": "staff-biscuit.wav",
+      "language": "en-IN",
+      "text": "You can find Good Day Biscuits in Snacks & Bakery, on shelf A1."
+    },
+    {
+      "file": "malayalam-biscuit.wav",
+      "language": "ml-IN",
+      "text": "Good Day ബിസ്കറ്റ് ലഭ്യമാണ്. സ്നാക്ക്സും ബേക്കറിയും വിഭാഗത്തിലെ A1 നമ്പർ ഷെൽഫിൽ അത് കാണാം."
+    },
+    {
+      "file": "malayalam-shampoo.wav",
+      "language": "ml-IN",
+      "text": "ഷാംപൂ ഇപ്പോൾ സ്റ്റോക്കില്ല."
+    },
+    {
+      "file": "malayalam-offer.wav",
+      "language": "ml-IN",
+      "text": "Good Day ബിസ്കറ്റ് ലഭ്യമാണ്. സ്നാക്ക്സും ബേക്കറിയും വിഭാഗത്തിലെ A1 നമ്പർ ഷെൽഫിൽ അത് കാണാം. സാധാരണ വില ₹45 ആണ്. ഓഫറിന് യോഗ്യമായ സാധനങ്ങൾ ₹500 അല്ലെങ്കിൽ അതിലധികം വിലയ്ക്ക് വാങ്ങിയാൽ, ഇത് ₹40യ്ക്ക് കിട്ടും."
+    }
+  ]
+}
