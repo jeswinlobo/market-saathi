@@ -188,7 +188,7 @@ function updateTargetLanguage() {
 
 function showTarget(target) {
   state.target = target;
-  if (cart.size && target?.type === 'cashier' && !state.inspected) openBasket();
+  if (cart.size && target?.type === 'cashier' && !state.inspected) { openBasket(); void scanBasket(); }
   renderBasket();
   byId('target-name').textContent = target?.name ?? 'Choose who to ask';
   byId('target-card').dataset.kind = target?.type ?? '';
@@ -1014,7 +1014,7 @@ window.addEventListener('keydown', (event) => {
     else if (!assistant.hidden) { setAssistant(); assistantToggle.focus(); }
     else if (!guide.hidden) toggleGuide(false);
   }
-  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.key.toLowerCase() !== 'e' || event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (registerStage || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.key.toLowerCase() !== 'e' || event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
   if (!state.scene || state.activeVoice) {
     event.stopImmediatePropagation();
     event.preventDefault();
@@ -1027,8 +1027,54 @@ const basketPanel = byId('basket-panel');
 let receipt = null;
 let paying = false;
 let basketError = '';
+let registerStage = '';
+let scanCount = 0;
+let scanTotal = 0;
+let scanLabel = '';
+
+function registerMode(stage) {
+  registerStage = stage;
+  document.body.classList.toggle('at-register', Boolean(stage));
+  for (const node of document.querySelectorAll('.topbar, .store-card, .assistant')) node.inert = Boolean(stage);
+  byId('basket-close').disabled = stage === 'scan' || stage === 'pay';
+}
+
+async function scanBasket() {
+  if (registerStage || !state.scene || state.target?.type !== 'cashier' || !cart.size) return;
+  scanCount = scanTotal = 0;
+  scanLabel = 'Starting scanner…';
+  basketError = '';
+  registerMode('scan');
+  state.scene.setRegister(true);
+  renderBasket();
+  const entries = [...cart].map(([id, quantity]) => ({ item: state.products.find((p) => p.id === id), quantity }));
+  const subtotal = entries.reduce((sum, { item, quantity }) => sum + item.price * quantity, 0);
+  try {
+    for (const { item, quantity } of entries) {
+      if (!item.available) throw new Error(`${item.name} is sold out. Remove it to continue.`);
+      const price = item.offer && subtotal >= item.offer.minimumBasket ? item.offer.price : item.price;
+      for (let i = 0; i < quantity; i++) {
+        await state.scene.scanUnit(item, scanTotal + price, () => {
+          scanCount++;
+          scanTotal += price;
+          scanLabel = `${item.name} · ₹${price}`;
+          renderBasket();
+        });
+      }
+    }
+    state.scene.showRegisterTotal('TOTAL DUE', scanTotal);
+    registerMode('ready');
+  } catch (error) {
+    basketError = error.message;
+    registerMode('');
+    state.scene.setRegister(false);
+  }
+  renderBasket();
+}
 
 function openBasket(open = true) {
+  if (!open && (registerStage === 'scan' || registerStage === 'pay')) return;
+  if (!open && registerStage) { registerMode(''); state.scene.setRegister(false); }
   basketPanel.hidden = !open;
   byId('basket-toggle').setAttribute('aria-expanded', String(open));
   if (open) renderBasket();
@@ -1054,7 +1100,7 @@ function renderBasket() {
     const amount = document.createElement('strong');
     amount.textContent = `₹${row.amount}`;
     line.append(`${row.quantity} × ${row.name}`, amount);
-    if (!receipt) {
+    if (!receipt && !registerStage) {
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.textContent = '−';
@@ -1076,7 +1122,15 @@ function renderBasket() {
   const action = byId('basket-action');
   action.hidden = !units;
   action.disabled = paying;
-  action.textContent = paying ? 'Scanning items…' : atTill ? 'Finish purchase (P)' : 'Go to cashier';
+  if (registerStage) {
+    byId('basket-title').textContent = registerStage === 'scan' ? 'Scanning your basket' : 'At the register';
+    byId('basket-total').textContent = `Register total ₹${scanTotal}`;
+    byId('basket-message').textContent = registerStage === 'scan' ? `${scanCount} / ${units} scanned · ${scanLabel}` : registerStage === 'pay' ? 'Printing your receipt…' : 'All items scanned. Ready for payment.';
+    action.disabled = registerStage !== 'ready';
+    action.textContent = registerStage === 'ready' ? `Pay ₹${scanTotal} (P)` : registerStage === 'scan' ? 'Scanning…' : 'Finishing purchase…';
+    return;
+  }
+  action.textContent = paying ? 'Scanning items…' : atTill ? 'Scan basket (P)' : 'Go to cashier';
 }
 
 function addItem() {
@@ -1098,7 +1152,9 @@ async function checkout() {
     renderBasket();
     return;
   }
+  if (registerStage !== 'ready') { await scanBasket(); return; }
   paying = true;
+  registerMode('pay');
   basketError = '';
   renderBasket();
   try {
@@ -1109,6 +1165,7 @@ async function checkout() {
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Checkout failed.');
+    await state.scene.handReceipt(result);
     receipt = result;
     cart.clear();
     basketPanel.classList.remove('receipt-ready');
@@ -1117,6 +1174,8 @@ async function checkout() {
     basketError = error.message;
   } finally {
     paying = false;
+    registerMode('');
+    state.scene.setRegister(false);
     openBasket();
     drawCompartment();
   }

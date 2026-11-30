@@ -859,7 +859,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     }
 
     return {
-      root,
+      root, rightArm,
       motion(phase, intensity, time) {
         const stride = Math.sin(phase) * intensity;
         leftLeg.rotation.x = stride * 0.58;
@@ -888,6 +888,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     staff.push(employee);
   }
 
+  let registerActive = false;
   function checkout() {
     const x = 11.35;
     const z = 10.43;
@@ -904,7 +905,23 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     box(desk, '#2f4341', 1.78, 1.19, 0.11, 0.54, 0.17, 0.31);
     box(desk, '#3b4b43', 1.44, 1.49, -0.18, 0.29, 0.63, 0.23);
     box(desk, '#252e2b', 1.44, 1.713, -0.05, 0.83, 0.49, 0.11);
-    box(desk, '#70aa92', 1.44, 1.719, 0.013, 0.72, 0.39, 0.02);
+    const display = texturedCanvas(640, 320, () => {});
+    plane(desk, display, 1.09, 0.55, 1.44, 1.72, 0.035);
+    function showTotal(title, total) {
+      const ctx = display.image.getContext('2d');
+      ctx.fillStyle = '#102e2a';
+      ctx.fillRect(0, 0, 640, 320);
+      ctx.fillStyle = '#a6e7cf';
+      ctx.font = 'bold 50px sans-serif';
+      ctx.fillText(title, 24, 82, 592);
+      ctx.fillStyle = '#fff4d5';
+      ctx.font = 'bold 116px sans-serif';
+      ctx.fillText(`₹${total}`, 24, 240, 592);
+      display.needsUpdate = true;
+    }
+    showTotal('CHECKOUT', 0);
+    const laser = box(desk, '#ff6354', 0.08, 1.185, 0.03, 0.045, 0.018, 0.64);
+    laser.visible = false;
     box(desk, '#2b403a', 0.83, 1.181, 0.45, 0.22, 0.13, 0.28).rotation.x = -0.2;
     box(desk, '#b0d2a8', 0.83, 1.251, 0.435, 0.14, 0.012, 0.083).rotation.x = -0.2;
     box(desk, '#fcf0d0', 0.43, 1.18, -0.31, 0.26, 0.018, 0.39).rotation.y = 0.19;
@@ -924,7 +941,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     sign.position.y = 2.57;
     cashier.root.add(sign);
     registerTarget({ id: 'cashier', type: 'cashier', name: 'Cashier' }, cashier.root, sign, { x: x + 0.42, z: z - 1.92 });
-    return cashier;
+    return { ...cashier, desk, laser, showTotal };
   }
 
   buildRoom();
@@ -1164,7 +1181,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
   }
 
   function keyDown(event) {
-    if (isEditing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (registerActive || isEditing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (DIRECTION_KEYS[key] && !inspectedShelf) {
       heldKeys.add(key);
@@ -1248,6 +1265,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
   function updatePeople(dt, time) {
     const used = new Set([...heldKeys].map((key) => DIRECTION_KEYS[key]));
     for (const direction of controls) used.add(direction);
+    if (registerActive) used.clear();
     let dx = Number(used.has('right')) - Number(used.has('left'));
     let dz = Number(used.has('down')) - Number(used.has('up'));
     const length = Math.hypot(dx, dz);
@@ -1282,14 +1300,18 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
       }
       employee.motion(employee.phase, isEngaged ? 0 : 0.67, time);
     }
-    till.motion(0, 0, time);
+    if (!registerActive) till.motion(0, 0, time);
   }
 
   function placeCamera(dt = 4, cameraCut = false) {
     const person = shopper.root.position;
     const narrow = camera.aspect < 1.24;
     let fieldOfView = narrow ? 64 : 52;
-    if (inspectedShelf) {
+    if (registerActive) {
+      const { x, z } = till.desk.position;
+      cameraGoal.set(x + 0.24, 2.52, z + (narrow ? 4.4 : 3.05));
+      aimGoal.set(x + 0.33, 1.36, z - 0.12);
+    } else if (inspectedShelf) {
       const { rack, center, lane, y } = inspectedShelf;
       const focusHeight = THREE.MathUtils.lerp(y + 0.27, 1.34, narrow ? 0.70 : 0.89);
       const x = rack.position.x + center - (narrow ? lane * 0.29 : 0);
@@ -1310,7 +1332,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
         aimGoal.z = THREE.MathUtils.lerp(aimGoal.z, target.z, 0.27);
       }
     }
-    shopper.root.visible = !inspectedShelf;
+    shopper.root.visible = !inspectedShelf && !registerActive;
     ceilingFixtures.visible = !overview;
     camera.fov = cameraCut ? fieldOfView : THREE.MathUtils.lerp(camera.fov, fieldOfView, 1 - Math.exp(-dt * 7));
     camera.updateProjectionMatrix();
@@ -1318,6 +1340,90 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     camera.position.lerp(cameraGoal, weight);
     aim.lerp(aimGoal, weight);
     camera.lookAt(aim);
+  }
+
+  function counterAnimation(duration, pose) {
+    return new Promise((resolve) => {
+      let start;
+      function frame(now) {
+        start ??= now;
+        const t = Math.min(1, (now - start) / duration);
+        pose(t);
+        if (t === 1 || disposed) resolve();
+        else requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+  function setRegister(active) {
+    registerActive = active;
+    release();
+    if (active) till.showTotal('READY TO SCAN', 0);
+    placeCamera(4, true);
+  }
+
+  async function scanUnit(item, total, onScan) {
+    packageMesh(till.desk, item, -0.85, 1.18, 0.04, 0, 0.47);
+    const { part } = loosePackages.pop();
+    let scanned = false;
+    try {
+      await counterAnimation(reducedMotion ? 330 : 870, (t) => {
+        part.position.x = -0.85 + 1.72 * t;
+        part.position.y = 1.18 + 0.10 * Math.sin(Math.PI * t);
+        till.rightArm.rotation.x = -0.94 * Math.sin(Math.PI * t);
+        till.rightArm.rotation.z = 0.53 * Math.cos(Math.PI * t);
+        till.laser.visible = t > 0.42 && t < 0.72;
+        if (t >= 0.54 && !scanned) {
+          scanned = true;
+          till.showTotal(item.name, total);
+          onScan();
+        }
+      });
+    } finally {
+      part.removeFromParent();
+      till.laser.visible = false;
+      till.rightArm.rotation.x = till.rightArm.rotation.z = 0;
+    }
+  }
+
+  async function handReceipt(receipt) {
+    till.showTotal('PAID', receipt.total);
+    const texture = texturedCanvas(320, 480, (ctx) => {
+      ctx.fillStyle = '#fff8df';
+      ctx.fillRect(0, 0, 320, 480);
+      ctx.fillStyle = '#263333';
+      ctx.font = 'bold 31px monospace';
+      ctx.fillText('MALL SAATHI', 20, 48);
+      ctx.font = '19px monospace';
+      receipt.lines.slice(0, 9).forEach((line, index) => ctx.fillText(`${line.quantity} × ${line.name}`, 20, 92 + index * 30, 280));
+      ctx.font = 'bold 32px monospace';
+      ctx.fillText(`PAID ₹${receipt.total}`, 20, 435, 280);
+    });
+    const paper = plane(till.desk, texture, 0.36, 0.55, 0.55, 1.25, -0.29);
+    const receivingHand = new THREE.Group();
+    till.desk.add(receivingHand);
+    mesh(receivingHand, capsule, '#de6b44', 0.05, -0.06, 0.24, 0.22, 0.17, 0.37);
+    mesh(receivingHand, round, '#b67d57', 0, 0, 0, 0.12, 0.073, 0.16);
+    mesh(receivingHand, round, '#b67d57', -0.075, 0.045, -0.07, 0.057, 0.046, 0.079);
+    try {
+      await counterAnimation(reducedMotion ? 450 : 1500, (t) => {
+        paper.scale.y = Math.min(1, t * 3);
+        const reach = Math.max(0, (t - 0.32) / 0.68);
+        paper.position.set(0.55 - 0.35 * reach, 1.25 + 0.32 * Math.sin(Math.PI * t), -0.29 + 1.48 * reach);
+        paper.rotation.x = -0.75 + reach * 0.63;
+        receivingHand.visible = reach > 0;
+        receivingHand.position.set(0.32 + (1 - reach) * 0.4, 1.12 + reach * 0.12, 2.05 - reach * 0.73);
+        till.rightArm.rotation.x = -1.24 * Math.sin(t * Math.PI);
+      });
+    } finally {
+      receivingHand.removeFromParent();
+      paper.removeFromParent();
+      paper.geometry.dispose();
+      paper.material.dispose();
+      texture.dispose();
+      till.rightArm.rotation.x = 0;
+    }
   }
 
   let pickup = null;
@@ -1355,7 +1461,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     for (const target of targets.values()) {
       const withinReach = target === nearby;
       const distance = target.object.position.distanceTo(shopper.root.position);
-      const showLabel = !inspectedShelf && (overview || withinReach || distance < 10);
+      const showLabel = !registerActive && !inspectedShelf && (overview || withinReach || distance < 10);
       target.label.visible = showLabel;
       target.label.material.opacity = withinReach ? 1 : 0.91;
       const width = withinReach ? 3.12 : target.data.type === 'kiosk' ? 2.78 : 2.35;
@@ -1389,6 +1495,8 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
   onReady();
 
   return {
+    setRegister, scanUnit, handReceipt,
+    showRegisterTotal: till.showTotal,
     animatePickup,
     selectTarget,
     highlightShelf,

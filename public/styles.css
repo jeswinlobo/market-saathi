@@ -559,3 +559,7 @@ body { background: #799587; }
 .purchase-action kbd { margin-left:4px; }
 @keyframes receipt-arrive { from { transform:translateY(-10px); opacity:.4; } to { transform:none; opacity:1; } }
 @media (prefers-reduced-motion:no-preference) { .receipt-ready #basket-lines { animation:receipt-arrive .4s ease-out; } }
+.at-register .departments, .at-register .scene-near, .at-register .scene-keys, .at-register .dpad, .at-register .walk-hint { visibility:hidden; }
+@media(max-width:700px) { .at-register #basket-panel { top:auto; bottom:var(--hud-inset); max-height:28dvh; } .at-register #basket-lines { display:none; } }
+.at-register .floor-map { visibility:hidden; }
+@media(min-width:701px) { .at-register #basket-panel { top:auto; bottom:var(--hud-inset); left:var(--hud-inset); right:auto; max-height:42dvh; } }
