@@ -64,7 +64,7 @@ function shelfItem(product) {
   const node = element('div', '', 'item line');
   const label = element('div');
   const status = product.available ? language.available : language.sold;
-  label.append(element('strong', product.name), element('p', `${product.shelf} · ${status}`, product.available ? 'meta badge' : 'meta badge sold-out'));
+  label.append(element('strong', product.name), element('p', `${product.compartments.join(' · ')} / ${status}`, product.available ? 'meta badge' : 'meta badge sold-out'));
   const button = action(product.available ? language.markOut : language.restock, (target) => perform(target, '/api/inventory', { productId: product.id, available: !product.available }));
   node.append(label, button);
   return node;
@@ -72,7 +72,7 @@ function shelfItem(product) {
 
 function renderStock() {
   const query = byId('stock-search').value.trim().toLocaleLowerCase();
-  const products = data.products.filter((product) => `${product.name} ${product.shelf}`.toLocaleLowerCase().includes(query));
+  const products = data.products.filter((product) => `${product.name} ${product.compartments.join(' ')}`.toLocaleLowerCase().includes(query));
   byId('stock-count').textContent = products.length;
   byId('stock-list').replaceChildren(...(products.length ? products.map(shelfItem) : [element('p', language.noItems, 'empty')]));
 }

@@ -75,10 +75,17 @@ test('keyless customer and staff flow', { timeout: 20000 }, async (fixture) => {
   assert.equal(config.sarvam, false);
   assert.equal(config.languages.length, 11);
   const { products } = await request('/api/catalog');
-  assert.equal(new Set(products.map(({ shelf }) => shelf)).size, 8);
+  assert.equal(new Set(products.map(({ rack }) => rack)).size, 8);
+  const codes = products.flatMap(({ compartments }) => compartments);
+  assert.equal(codes.length, products.length * 4);
+  assert.equal(new Set(codes).size, codes.length);
+  assert.deepEqual(products.find(({ id }) => id === 'good-day').compartments, ['A1', 'A2', 'A3', 'A4']);
 
   const english = await ask('staff-a', 'Where are the Good Day biscuits?', 'en-IN');
   assert.equal(english.shelf, 'A1');
+  const chocolate = await ask('staff-a', 'Where is the chocolate?', 'en-IN');
+  assert.equal(chocolate.shelf, 'A5');
+  assert.match(chocolate.text, /shelf A5/u);
 
   const malayalam = 'ഗുഡ് ഡേ ബിസ്കറ്റ് എവിടെയാണ്?';
   const staff = await ask('staff-a', malayalam, 'ml-IN');

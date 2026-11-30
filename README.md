@@ -40,7 +40,9 @@ Record the live microphone flow with a configured Sarvam key if you have one. Th
 6. Ask for **shampoo** at a kiosk. The catalog marks it sold out, and the kiosk returns an availability reply in the selected or detected language.
 7. Open the **staff desk** at `http://localhost:3000/staff.html` in a second tab. Request help from the kiosk, then accept the request at the desk. Use the desk to mark a pack sold out and ask for it again to verify the shared stock state.
 
-The four departments have two shelf units each: **A1–A2 Snacks & Bakery**, **B1–B2 Home & Kitchen**, **C1–C2 Dry Fruits**, and **D1–D2 Personal Care**. Each department has a walk-up station. Use **Overview** to see the floor from above, **Directory** to find a product manually, or the department buttons to visit a kiosk.
+The four departments each have two racks and a walk-up kiosk. Every product has four individually labeled compartments. Good Day Biscuits occupy **A1–A4** in Snacks & Bakery. Staff and kiosks send shoppers to the first compartment for each available product. Stock changes apply to all four compartments for that product.
+
+The default view follows the shopper at aisle level. Press **F** near a product or select it in **Directory** to inspect the labels up close. Select a compartment code to focus on that shelf and press **Escape** to return to walking. Use **Overview** for the full floor plan.
 
 ### Try more languages
 
@@ -72,4 +74,4 @@ The catalog is a demo store fixture. For a retail pilot, a store manager would v
 
 ## Verify the keyless flow
 
-Run `node --test` with Node.js 22 or later. The smoke test opens an isolated store, checks the storefront and staff desk, compares English staff and Malayalam kiosk replies, verifies the bundled audio and a conditional offer, changes a product's availability, and completes a request. It uses no API keys.
+Run `node --test` with Node.js 22 or later. The smoke test opens an isolated store, checks unique compartment IDs, the storefront and staff desk, compares English staff and Malayalam kiosk replies, verifies the bundled audio and a conditional offer, changes a product's availability, and completes a request. It uses no API keys.

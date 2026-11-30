@@ -11,6 +11,10 @@ const directory = byId('directory');
 const directoryToggle = byId('directory-toggle');
 const assistant = byId('assistant');
 const assistantToggle = byId('assistant-toggle');
+const compartmentCard = byId('compartment-card');
+const compartmentTabs = byId('compartment-tabs');
+const inspectNear = byId('inspect-near');
+const mapDot = byId('shopper-map-dot');
 const guide = byId('guided-demo');
 const guideToggle = byId('guide-toggle');
 const guideAction = byId('guide-action');
@@ -54,6 +58,8 @@ const state = {
   failedReplyAudio: null,
   busy: false,
   overview: false,
+  inspected: null,
+  nearbyShelf: null,
   guide: { index: 0, done: new Set(), running: false, result: '', failed: false, trigger: null, requestId: null, lastSample: null },
   request: null,
   requestTimer: null,
@@ -140,16 +146,18 @@ function setMicState(mode = 'idle') {
 }
 
 function updateScenePrompt() {
-  const { micMode, sceneReady, activeExchange } = state;
+  const { micMode, sceneReady, activeExchange, inspected, nearbyShelf } = state;
   const target = activeExchange?.target ?? state.target;
   const locale = activeExchange?.locale ?? language.value;
   const languageName = phraseFor(locale).name;
   const languageHint = locale === 'auto' ? 'Speak in your language.' : `Ask in ${languageName}.`;
   const listening = micMode === 'listening';
   const kiosk = target?.type === 'kiosk';
-  byId('scene-near').hidden = !sceneReady || (!target && !listening);
+  byId('scene-near').hidden = !sceneReady || Boolean(inspected) || (!target && !listening);
   byId('scene-near').dataset.kind = kiosk ? 'kiosk' : '';
-  byId('walk-hint').hidden = !sceneReady || Boolean(target) || listening;
+  byId('walk-hint').hidden = !sceneReady || Boolean(target || inspected || nearbyShelf) || listening;
+  inspectNear.hidden = !nearbyShelf || Boolean(inspected) || micMode !== 'idle' || state.overview;
+  if (nearbyShelf) inspectNear.lastElementChild.textContent = `Inspect ${nearbyShelf.name}`;
   byId('scene-welcome').hidden = !kiosk;
   byId('store-viewport').classList.toggle('is-at-kiosk', sceneReady && kiosk);
   const greeting = byId('scene-greeting');
@@ -310,7 +318,7 @@ function displayAnswer(question, answer, shouldPlay, target) {
   const shelf = answer.status === 'available' ? answer.shelf : null;
   const showShelf = byId('show-shelf');
   showShelf.hidden = !shelf || !state.sceneReady;
-  showShelf.textContent = shelf ? `Show shelf ${shelf}` : '';
+  showShelf.textContent = shelf ? `Inspect shelf ${shelf}` : '';
   state.scene?.highlightShelf(shelf);
   if (assistant.hidden || assistant.dataset.mode === 'reply') setAssistant('reply');
   if (shouldPlay) playAnswer(answer);
@@ -594,12 +602,18 @@ function renderDirectory(products) {
     const heading = document.createElement('h3');
     heading.textContent = name;
     group.append(heading);
-    for (const product of products.filter((item) => item.section === zone)) {
+    const departmentProducts = products.filter((item) => item.section === zone);
+    const dockRange = document.querySelector(`.departments [data-target="kiosk-${zone.toLowerCase()}"] small`);
+    dockRange.hidden = departmentProducts.length === 0;
+    if (departmentProducts.length) {
+      dockRange.textContent = `${departmentProducts[0].shelf}–${departmentProducts.at(-1).compartments.at(-1)}`;
+    }
+    for (const product of departmentProducts) {
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'directory-product';
       const shelf = document.createElement('strong');
-      shelf.textContent = product.shelf;
+      shelf.textContent = `${product.shelf}–${product.compartments.at(-1)}`;
       const title = document.createElement('span');
       title.textContent = product.name;
       row.append(shelf, title);
@@ -609,15 +623,55 @@ function renderDirectory(products) {
         row.append(soldOut);
       }
       row.addEventListener('click', () => {
-        chooseTarget(`kiosk-${zone.toLowerCase()}`);
-        state.scene?.highlightShelf(product.shelf);
         setDirectory(false);
-        directoryToggle.focus();
+        if (!state.scene?.inspectShelf(product.shelf)) directoryToggle.focus();
       });
       group.append(row);
     }
     wrapper.append(group);
   }
+}
+
+function drawCompartment() {
+  const item = state.inspected;
+  if (!item) return;
+  const live = state.products.find(({ id }) => id === item.id) ?? item;
+  const stock = byId('compartment-stock');
+  stock.dataset.available = String(live.available);
+  const price = Number.isFinite(live.price) ? ` · ₹${live.price}` : '';
+  stock.textContent = live.available ? `In stock${price}` : 'Out of stock';
+}
+
+function showCompartment(item) {
+  const previous = state.inspected;
+  state.inspected = item;
+  compartmentCard.hidden = !item;
+  byId('store-viewport').classList.toggle('is-inspecting', Boolean(item));
+  if (item) {
+    state.overview = false;
+    viewToggle.setAttribute('aria-pressed', 'false');
+    viewToggle.lastChild.textContent = 'Overview';
+    byId('view-label').lastChild.textContent = ' SHELF INSPECTION';
+    byId('compartment-code').textContent = item.shelf;
+    byId('compartment-zone').textContent = departments[item.section];
+    byId('compartment-product').textContent = item.name;
+    if (previous?.id !== item.id) {
+      compartmentTabs.replaceChildren(...item.compartments.map((code) => {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.textContent = code;
+        tab.addEventListener('click', () => state.scene?.inspectShelf(code));
+        return tab;
+      }));
+    }
+    for (const tab of compartmentTabs.children) tab.setAttribute('aria-pressed', String(tab.textContent === item.shelf));
+    drawCompartment();
+    if (!previous) byId('compartment-close').focus({ preventScroll: true });
+  } else {
+    byId('view-label').lastChild.textContent = ' SHOPPER VIEW';
+    if (previous) byId('store-scene').focus({ preventScroll: true });
+  }
+  updateScenePrompt();
 }
 
 function runSample(sample, targetId = null, locale = sampleLocale()) {
@@ -789,6 +843,7 @@ async function refreshInventory() {
     if (previous.size === products.length && products.every(({ id, available }) => previous.get(id) === available)) return;
     state.products = products;
     state.scene?.setProducts(products);
+    drawCompartment();
     renderDirectory(products);
   } catch {
     // A failed refresh should leave the previously loaded store intact.
@@ -850,6 +905,12 @@ async function boot() {
       container: byId('store-scene'),
       products: state.products,
       onNearby: showTarget,
+      onInspect: showCompartment,
+      onShelfNearby: (item) => { state.nearbyShelf = item; updateScenePrompt(); },
+      onPosition: (x, y) => {
+        mapDot.style.left = `${x}%`;
+        mapDot.style.top = `${y}%`;
+      },
       onInteract: (target) => { void toggleMic(target ?? state.target); },
       onReady: () => {
         state.sceneReady = true;
@@ -887,7 +948,10 @@ for (const button of document.querySelectorAll('[data-target]')) button.addEvent
 for (const button of document.querySelectorAll('[data-sample]')) button.addEventListener('click', () => { void runSample(button.dataset.sample); });
 assistantToggle.addEventListener('click', () => {
   const openTools = assistant.dataset.mode !== 'tools';
-  if (openTools) setDirectory(false);
+  if (openTools) {
+    setDirectory(false);
+    if (state.inspected) state.scene?.inspectShelf();
+  }
   setAssistant(openTools ? 'tools' : '');
 });
 byId('assistant-close').addEventListener('click', () => {
@@ -908,7 +972,11 @@ replyAudio.addEventListener('error', () => {
   replyAudio.hidden = true;
   setNotice('The reply audio could not load. Try Hear reply to use the browser voice, or read the answer below.');
 });
-byId('show-shelf').addEventListener('click', () => { if (state.lastAnswer?.shelf) state.scene?.highlightShelf(state.lastAnswer.shelf); });
+byId('show-shelf').addEventListener('click', () => {
+  if (state.scene?.inspectShelf(state.lastAnswer?.shelf)) setAssistant();
+});
+inspectNear.addEventListener('click', () => state.scene?.inspectShelf(state.nearbyShelf?.shelf));
+byId('compartment-close').addEventListener('click', () => state.scene?.inspectShelf());
 byId('directory-close').addEventListener('click', () => { setDirectory(false); directoryToggle.focus(); });
 directoryToggle.addEventListener('click', () => {
   if (directory.hidden) setAssistant();
@@ -938,6 +1006,7 @@ window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     if (!directory.hidden) { setDirectory(false); directoryToggle.focus(); }
     else if (!guide.hidden && guide.contains(document.activeElement)) toggleGuide(false);
+    else if (state.inspected) state.scene?.inspectShelf();
     else if (!assistant.hidden) { setAssistant(); assistantToggle.focus(); }
     else if (!guide.hidden) toggleGuide(false);
   }

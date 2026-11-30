@@ -417,3 +417,132 @@ body { background: #799587; }
   .store-viewport.is-at-kiosk .dpad { bottom: calc(max(var(--hud-inset), env(safe-area-inset-bottom)) + 80px); }
 }
 @media (prefers-reduced-motion: reduce) { .mic, .talk.is-listening .mic-halo { transition: none; animation: none; } }
+
+/* Shopper HUD and close-up product controls */
+:root {
+  --hud-surface: #211c27f5;
+  --line: #776471;
+  --text: #fff4e4;
+  --accent: #ffd59e;
+  --ink: #241d27;
+}
+.store-scene::after {
+  background: linear-gradient(180deg, #1f18297d, transparent 21%, transparent 69%, #211a2aac);
+}
+.identity {
+  border-color: #f4b28e91;
+  border-radius: 10px;
+  background: linear-gradient(140deg, #322334, #211c27);
+}
+.brand-icon { background: linear-gradient(145deg, #ffe1a7, #fa9d83); box-shadow: inset 0 1px #fff3d6; }
+.brand { font-family: system-ui, sans-serif; font-weight: 850; letter-spacing: -.063em; }
+.brand-caption { color: #ffc3a7; letter-spacing: .14em; }
+.toolbar-button:hover { background: #4e3850; }
+.language-control, .toolbar-button, .view-label { border-color: #ac8390a8; }
+.departments { border-color: #f2ba9890; }
+.dept { background: #342936; border-color: #645063; }
+.dept:hover, .dept.is-active { background: #4d3849; }
+.dept small { color: #dbc7ca; }
+.assistant-heading { background: #35273a; }
+.directory-product { grid-template-columns: 66px minmax(0, 1fr) auto; }
+.directory-product > strong { background: #493345; font-variant-numeric: tabular-nums; }
+
+.floor-map {
+  position: absolute;
+  z-index: 2;
+  left: var(--hud-inset);
+  bottom: max(var(--hud-inset), env(safe-area-inset-bottom));
+  width: 142px;
+  padding: 8px;
+  border: 1px solid #b2808d;
+  border-radius: 10px;
+  background: var(--hud-surface);
+  box-shadow: 0 6px 23px #22152774;
+  pointer-events: none;
+}
+.map-heading { display: flex; justify-content: space-between; margin-bottom: 6px; color: #f2d0bb; font-size: .66rem; font-weight: 740; }
+.map-floor {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(2, 1fr);
+  gap: 5px 9px;
+  min-height: 66px;
+  padding: 4px;
+  border: 1px solid #856b79;
+  border-radius: 5px;
+  background: #362936;
+  font-size: .69rem;
+  font-weight: 800;
+}
+.map-floor span { display: grid; place-items: center; border-radius: 3px; color: #231d28; background: #e8a389; }
+.map-floor span:nth-child(2) { background: #8fc4b3; }
+.map-floor span:nth-child(3) { background: #e4bd76; }
+.map-floor span:nth-child(4) { background: #c4a2d7; }
+#shopper-map-dot { position: absolute; left: 50%; top: 86%; width: 10px; height: 10px; border: 2px solid #221929; border-radius: 50%; background: #fff7d6; box-shadow: 0 0 0 1px #fff0ba; transform: translate(-50%, -50%); }
+.scene-keys { left: auto; right: var(--hud-inset); background: var(--hud-surface); border-color: #ac8390a8; }
+.scene-keys kbd, .inspect-near kbd { border-color: #946c84; background: #503650; }
+
+.inspect-near {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(max(var(--hud-inset), env(safe-area-inset-bottom)) + 77px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  min-height: 40px;
+  padding: 6px 11px;
+  border: 1px solid #f2b19b;
+  border-radius: 7px;
+  background: var(--hud-surface);
+  color: var(--text);
+  font-size: .77rem;
+  font-weight: 750;
+}
+.scene-near:not([hidden]) ~ .inspect-near { left: auto; right: var(--hud-inset); transform: none; }
+.compartment-card {
+  position: absolute;
+  z-index: 4;
+  top: calc(max(var(--hud-inset), env(safe-area-inset-top)) + 78px);
+  right: var(--hud-inset);
+  width: min(274px, calc(100% - 2 * var(--hud-inset)));
+  padding: 12px;
+  border: 1px solid #f2b19ba3;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #362332fa, #211c27fa);
+  box-shadow: 0 12px 38px #1b132b88;
+}
+.compartment-card header { display: flex; align-items: center; gap: 7px; }
+#compartment-code { padding: 5px 9px; border-radius: 4px; background: #ffc89e; color: #352332; font-size: .83rem; font-weight: 900; }
+#compartment-zone { font-size: .67rem; color: #f3d3c6; }
+#compartment-close { margin-left: auto; display: grid; place-items: center; min-width: 29px; height: 29px; border: 1px solid #99758b; border-radius: 6px; padding: 0; background: #493149; color: #fff2e2; font-size: 1.25rem; line-height: 1; }
+.compartment-card h2 { margin-top: 9px; font-size: 1.18rem; letter-spacing: -.025em; }
+#compartment-stock { margin-top: 3px; color: #bbdbb2; font-size: .78rem; }
+#compartment-stock[data-available="false"] { color: #f7bca8; }
+.compartment-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 12px; }
+.compartment-tabs button { min-height: 35px; border: 1px solid #84647c; border-radius: 5px; background: #382a3e; color: #fce8df; font-size: .78rem; font-weight: 750; }
+.compartment-tabs button[aria-pressed="true"], .compartment-tabs button:hover { border-color: #ffc89e; background: #ffc89e; color: #352332; }
+.is-inspecting .floor-map, .is-inspecting .scene-keys, .is-inspecting .dpad,
+.store-card:has(.is-inspecting) .departments { display: none; }
+@media (max-width: 1150px) {
+  .scene-keys { bottom: calc(max(var(--hud-inset), env(safe-area-inset-bottom)) + 63px); }
+}
+@media (max-width: 900px) {
+  .floor-map { bottom: calc(max(var(--hud-inset), env(safe-area-inset-bottom)) + 67px); width: 103px; padding: 6px; }
+  .map-floor { min-height: 52px; }
+}
+@media (max-width: 650px) {
+  .scene-keys { right: auto; left: 50%; bottom: calc(var(--hud-inset) + 65px); }
+  .compartment-card { top: auto; right: var(--hud-inset); left: var(--hud-inset); bottom: max(var(--hud-inset), env(safe-area-inset-bottom)); width: auto; }
+  .compartment-card h2 { font-size: 1rem; margin-top: 5px; }
+  .compartment-tabs { margin-top: 7px; }
+  .inspect-near { bottom: calc(max(var(--hud-inset), env(safe-area-inset-bottom)) + 114px); }
+  .scene-near:not([hidden]) ~ .inspect-near { right: var(--hud-inset); bottom: calc(max(var(--hud-inset), env(safe-area-inset-bottom)) + 189px); }
+}
+@media (max-width: 650px) and (pointer: coarse) {
+  .inspect-near { bottom: calc(max(var(--hud-inset), env(safe-area-inset-bottom)) + 176px); }
+  .scene-near:not([hidden]) ~ .inspect-near { bottom: calc(max(var(--hud-inset), env(safe-area-inset-bottom)) + 290px); }
+}

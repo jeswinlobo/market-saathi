@@ -50,7 +50,7 @@ function lookAtYaw(current, target, dt) {
   return current + delta * (1 - Math.exp(-dt * 15));
 }
 
-export function mountStore({ container, products = [], onNearby = () => {}, onInteract = () => {}, onReady = () => {} }) {
+export function mountStore({ container, products = [], onNearby = () => {}, onInteract = () => {}, onInspect = () => {}, onShelfNearby = () => {}, onPosition = () => {}, onReady = () => {} }) {
   container = typeof container === 'string' ? document.querySelector(container) : container;
   if (!container) throw new Error('The supermarket needs a display container.');
 
@@ -59,7 +59,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.22;
+  renderer.toneMappingExposure = 1.07;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.className = 'store-canvas';
   renderer.domElement.style.width = '100%';
@@ -80,6 +80,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
   const targets = new Map();
   const shelves = new Map();
   const pickables = [];
+  const compartmentPickables = [];
   const staff = [];
   const heldKeys = new Set();
   const controls = new Set();
@@ -87,12 +88,16 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
   const gapsBySku = new Map();
   const loosePackages = [];
   const backdrop = new THREE.Group();
-  world.add(backdrop);
+  const ceilingFixtures = new THREE.Group();
+  world.add(backdrop, ceilingFixtures);
   let nearby = null;
   let activeShelf = null;
   let kioskReached = false;
   let overview = false;
-  let conversationFrame = 0;
+  let inspectedShelf = null;
+  let cameraCut = false;
+  let nearbyShelf = null;
+  let lastMapPoint = '';
   let navigationKey = '';
   let frame = 0;
   let lastTime = 0;
@@ -169,9 +174,9 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     return object;
   }
 
-  const hemisphere = new THREE.HemisphereLight('#fff5e5', '#718a7c', 2.12);
+  const hemisphere = new THREE.HemisphereLight('#e0eee8', '#655f71', 1.65);
   world.add(hemisphere);
-  const sunlight = new THREE.DirectionalLight('#fff1d8', 2.35);
+  const sunlight = new THREE.DirectionalLight('#ffe7bf', 2.4);
   sunlight.position.set(-16, 24, 15);
   sunlight.castShadow = true;
   sunlight.shadow.mapSize.set(2048, 2048);
@@ -181,7 +186,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
   sunlight.shadow.camera.bottom = -19;
   sunlight.shadow.camera.near = 1;
   sunlight.shadow.camera.far = 65;
-  sunlight.shadow.normalBias = 0.095;
+  sunlight.shadow.normalBias = 0.055;
   sunlight.shadow.bias = -0.00022;
   world.add(sunlight);
   const fill = new THREE.DirectionalLight('#b8dcd3', 0.76);
@@ -211,6 +216,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     floorTexture.repeat.set(12, 8.5);
     const floor = plane(backdrop, floorTexture, 35.5, 25.8, 0, 0, -0.15, { flat: true, lit: true });
     floor.receiveShadow = true;
+    floor.material.roughness = 0.48;
     box(backdrop, '#3f5c53', 0, -0.28, -0.15, 35.9, 0.53, 26.2);
     box(backdrop, '#88aa9b', 0, -0.57, -0.15, 37.2, 0.08, 27.6);
 
@@ -305,6 +311,37 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
       label(backdrop, copy, 1.52, 0.99, x, 3.02, -12.28, tint, '#fff0ce');
     }
 
+    const ceiling = texturedCanvas(192, 192, (ctx, w, h) => {
+      ctx.fillStyle = '#b9b3a8';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#999488';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(0, 0, w, h);
+      for (let i = 0; i < 90; i++) {
+        ctx.fillStyle = i % 3 ? '#a29c92' : '#ccc6bc';
+        ctx.fillRect((i * 57) % w, (i * i * 23) % h, 2, 1);
+      }
+    }, 4);
+    ceiling.wrapS = ceiling.wrapT = THREE.RepeatWrapping;
+    ceiling.repeat.set(18, 13);
+    plane(ceilingFixtures, ceiling, 35.52, 25.8, 0, 4.83, -0.15, { flat: true });
+    box(ceilingFixtures, '#bcae91', 0, 4.68, -12.46, 35.55, 0.31, 0.26);
+    const diffuser = new THREE.MeshStandardMaterial({
+      color: '#fff2dd', emissive: '#ffd7a0', emissiveIntensity: 0.75, roughness: 0.42,
+    });
+    for (const x of [-13, -4, 4, 13]) {
+      for (const z of [-8.5, -2.6, 3.25, 9.1]) {
+        box(ceilingFixtures, '#454449', x, 4.44, z, 0.24, 0.095, 3.15);
+        box(ceilingFixtures, diffuser, x, 4.38, z, 0.186, 0.041, 2.96);
+        for (const end of [-1.43, 1.43]) box(ceilingFixtures, '#7d807e', x, 4.61, z + end, 0.039, 0.36, 0.046);
+      }
+    }
+    for (const [x, text, tint] of [[-6, 'DRY FRUITS & NUTS', '#8c571f'], [6, 'PERSONAL CARE', '#6f567e']]) {
+      box(ceilingFixtures, '#252628', x, 3.85, 7.15, 3.45, 0.55, 0.13, true);
+      label(ceilingFixtures, text, 3.33, 0.43, x, 3.85, 7.221, tint, '#fff2da');
+      for (const end of [-1.48, 1.48]) box(ceilingFixtures, '#7f8277', x + end, 4.28, 7.15, 0.033, 0.45, 0.033);
+    }
+
     buildBasketStation();
   }
 
@@ -394,45 +431,70 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
 
   const packageSurfaces = new Map();
 
-  function packageSurface(item, index) {
+  function packageSurface(item) {
     if (packageSurfaces.has(item.id)) return packageSurfaces.get(item.id);
     const color = item.color;
-    const texture = texturedCanvas(128, 180, (ctx, w, h) => {
-      ctx.fillStyle = color;
+    const texture = texturedCanvas(192, 248, (ctx, w, h) => {
+      const food = item.section === 'A' || item.section === 'C';
+      const gradient = ctx.createLinearGradient(0, 0, w, h);
+      gradient.addColorStop(0, color);
+      gradient.addColorStop(0.55, color);
+      gradient.addColorStop(1, '#352630');
+      ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#f3e6c9';
-      ctx.fillRect(0, 10, w, 13);
-      ctx.fillRect(0, h - 22, w, 8);
-      ctx.fillStyle = 'rgba(30,42,31,0.13)';
-      for (let i = -160; i < 150; i += 20) {
-        ctx.beginPath();
-        ctx.moveTo(i, h);
-        ctx.lineTo(i + 105, 0);
-        ctx.lineTo(i + 112, 0);
-        ctx.lineTo(i + 7, h);
-        ctx.fill();
-      }
-      ctx.save();
-      ctx.translate(w / 2, h * 0.48);
-      ctx.rotate(-0.1 + 0.1 * (index % 3));
-      ctx.fillStyle = '#fff7e8';
-      ctx.fillRect(-50, -35, 100, 70);
-      ctx.strokeStyle = '#b89164';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(-46, -31, 92, 62);
-      ctx.fillStyle = '#303f34';
-      ctx.font = 'bold 19px Georgia, serif';
-      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff31';
+      ctx.fillRect(9, 0, 7, h);
+      ctx.fillStyle = '#271e25a0';
+      ctx.fillRect(0, 0, w, 20);
+      ctx.fillRect(0, h - 17, w, 17);
+
+      ctx.fillStyle = food ? '#ffe9b9' : '#f7f0e6';
+      ctx.beginPath();
+      if (food) ctx.ellipse(w / 2, 101, 83, 65, -0.22, 0, Math.PI * 2);
+      else ctx.roundRect(15, 38, w - 30, 148, [5, 5, 23, 23]);
+      ctx.fill();
+
+      const words = item.name.split(/\s+/);
+      const title = item.id === 'good-day' ? words.splice(0, 2).join(' ') : words.shift();
       ctx.textAlign = 'center';
-      const words = String(item.name).split(/\s+/);
-      ctx.fillText(shortText(words[0] || item.id, 13), 0, -10, 83);
-      ctx.font = '700 12px Arial, sans-serif';
-      ctx.fillText(shortText(words.slice(1).join(' ') || 'SUPERMARKET', 18), 0, 14, 83);
-      ctx.restore();
-      ctx.fillStyle = '#f6efda';
-      for (let i = 0; i < 8; i++) ctx.fillRect(44 + i * 5, h - 37, 2 + (i % 2), 10);
-    }, 4);
-    const surface = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = food ? '#4a292f' : '#263037';
+      ctx.font = food ? 'bold 37px Georgia, serif' : '900 35px Arial, sans-serif';
+      ctx.fillText(shortText(title, 14), w / 2, 86, 145);
+      ctx.font = '700 16px Arial, sans-serif';
+      ctx.fillText(shortText(words.join(' ') || item.name, 24), w / 2, 111, 145);
+      if (food) {
+        for (let i = 0; i < 3; i++) {
+          const x = 65 + i * 30;
+          const y = 154 - (i % 2) * 10;
+          ctx.fillStyle = '#794730';
+          ctx.beginPath();
+          ctx.ellipse(x, y, 16, 11, -0.28, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#dba35d';
+          ctx.beginPath();
+          ctx.ellipse(x, y - 4, 15, 9, -0.28, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#855135';
+          for (const dot of [-6, 0, 6]) ctx.fillRect(x + dot, y - 6 + (dot % 4), 2, 2);
+        }
+      } else {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(41, 145);
+        ctx.bezierCurveTo(84, 128, 96, 164, 149, 145);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#f9edda';
+      ctx.fillRect(w - 64, h - 54, 46, 25);
+      ctx.fillStyle = '#352832';
+      for (let i = 0; i < 11; i++) ctx.fillRect(w - 60 + i * 3.45, h - 50, 1 + (i % 2), 15);
+    }, 6);
+    const surface = new THREE.MeshStandardMaterial({
+      map: texture, roughness: ['bottle', 'jar'].includes(item.shape) ? 0.42 : 0.59,
+    });
     packageSurfaces.set(item.id, surface);
     return surface;
   }
@@ -472,7 +534,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     }
     if (!cupcake) {
       const container = bottle || jar;
-      mesh(part, sticker, packageSurface(item, index), 0, height * (jar ? 0.4 : 0.51), depth * 0.506, width * (container ? 0.66 : 0.98), height * (container ? 0.63 : 0.98), 1);
+      mesh(part, sticker, packageSurface(item), 0, height * (jar ? 0.4 : 0.51), depth * 0.506, width * (container ? 0.66 : 0.98), height * (container ? 0.63 : 0.98), 1);
     }
     loosePackages.push({ part, item });
   }
@@ -486,22 +548,35 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
   const shelfTags = new Map();
 
   function skuSign(item, gap) {
-    const key = `${item.id}/${gap}`;
+    const key = `${item.id}/${item.shelf}/${gap}`;
     if (!shelfTags.has(key)) {
-      const texture = texturedCanvas(768, gap ? 165 : 120, (ctx, w, h) => {
-        ctx.fillStyle = gap ? '#7e4b3e' : '#f1eacb';
+      const texture = texturedCanvas(512, gap ? 110 : 80, (ctx, width, height) => {
+        const w = 768, h = gap ? 165 : 120;
+        ctx.scale(width / w, height / h);
+        ctx.fillStyle = gap ? '#503334' : '#f6f1e5';
         ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = gap ? '#edbc88' : item.color;
-        ctx.fillRect(0, 0, 13, h);
-        ctx.fillStyle = gap ? '#fff5e5' : '#2d3b32';
         ctx.textBaseline = 'middle';
-        ctx.font = `bold ${gap ? 68 : 62}px Arial, sans-serif`;
-        ctx.fillText(gap ? 'OUT OF STOCK' : item.name, 40, gap ? h * 0.34 : h * 0.51, gap || item.price == null ? w - 78 : w - 248);
-        ctx.font = 'bold 48px Arial, sans-serif';
-        if (gap) ctx.fillText(item.name, 40, h * 0.76, w - 78);
-        else if (item.price != null) {
-          ctx.textAlign = 'right';
-          ctx.fillText(`₹${item.price}`, w - 30, h * 0.54, 180);
+        if (gap) {
+          ctx.fillStyle = '#ffd2be';
+          ctx.font = 'bold 63px Arial, sans-serif';
+          ctx.fillText(`${item.shelf}  ·  OUT OF STOCK`, 28, h * 0.34, w - 56);
+          ctx.font = 'bold 42px Arial, sans-serif';
+          ctx.fillText(item.name, 28, h * 0.76, w - 56);
+        } else {
+          ctx.fillStyle = '#202a30';
+          ctx.fillRect(0, 0, 148, h);
+          ctx.fillStyle = '#fff3d6';
+          ctx.font = '900 72px Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(item.shelf, 74, h / 2, 128);
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#202a30';
+          ctx.font = 'bold 52px Arial, sans-serif';
+          ctx.fillText(item.name, 175, h / 2, item.price == null ? 555 : 428);
+          if (item.price != null) {
+            ctx.textAlign = 'right';
+            ctx.fillText(`₹${item.price}`, w - 22, h / 2, 127);
+          }
         }
       }, 4);
       shelfTags.set(key, texture);
@@ -561,44 +636,44 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
 
     box(rack, section.color, 0, 2.66, 0.08, width + 0.1, 0.36, 0.89, true);
     box(rack, '#fcdfa7', 0, 2.494, 0.544, width + 0.1, 0.031, 0.03);
-    label(rack, id, 0.82, 0.34, -3.03, 2.662, 0.532, '#314637', '#fff2ce');
+    label(rack, `${id[0]} / RACK 0${id[1]}`, 1.45, 0.34, -2.67, 2.662, 0.532, '#241f26', '#fff2ce');
     label(rack, section.short, 2.62, 0.33, 1.48, 2.661, 0.532, section.color, '#fffaf0');
 
-    const outline = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(width + 0.35, 2.82, 1.18)),
-      new THREE.LineBasicMaterial({ color: '#ef9b28', depthTest: false, transparent: true, opacity: 0.85, toneMapped: false }),
-    );
-    outline.renderOrder = 2;
-    outline.position.y = 1.41;
-    outline.visible = false;
-    rack.add(outline);
-    const shelfLabel = makeBubble('Shelf found', '#f7cf74', '#29372e', id);
-    shelfLabel.scale.set(3.48, 0.98, 1);
-    shelfLabel.position.set(0, 3.31, 0.25);
-    shelfLabel.visible = false;
-    rack.add(shelfLabel);
-    shelves.set(id, { rack, outline, shelfLabel });
-
     if (!items.length) return;
-    for (let level = 0; level < heights.length; level++) {
-      const assigned = items.filter((item, index) => Math.floor(index * heights.length / items.length) === level);
-      if (!assigned.length) assigned.push(items[Math.floor(level * items.length / heights.length)]);
-      const lane = (width - 0.44) / assigned.length;
-      for (const [index, item] of assigned.entries()) {
-        const center = -width / 2 + 0.22 + (index + 0.5) * lane;
-        const frontLabel = Math.min(lane * 0.72, 2.66);
-        plane(rack, skuSign(item, false), frontLabel, 0.135, center, heights[level] - 0.017, 0.525);
-        const gap = plane(rack, skuSign(item, true), Math.min(lane * 0.87, 3.06), 0.48, center, heights[level] + 0.28, -0.265);
+    const lane = (width - 0.44) / items.length;
+    const outlineGeometry = new THREE.EdgesGeometry(new THREE.BoxGeometry(lane - 0.035, 0.6, 0.91));
+    for (const [column, product] of items.entries()) {
+      const center = -width / 2 + 0.22 + (column + 0.5) * lane;
+      if (column) {
+        box(rack, '#544b4a', center - lane / 2, 1.32, 0, 0.052, 2.24, 0.88, true);
+        box(rack, '#c8b394', center - lane / 2, 1.32, 0.448, 0.031, 2.24, 0.035);
+      }
+      for (const [index, shelf] of product.compartments.entries()) {
+        const item = { ...product, shelf };
+        const y = heights[heights.length - 1 - index];
+        box(rack, '#fff0ca', center, y + 0.585, 0.37, lane * 0.91, 0.019, 0.025);
+        const tag = plane(rack, skuSign(item, false), lane * 0.94, 0.146, center, y - 0.025, 0.532);
+        tag.userData.compartment = shelf;
+        compartmentPickables.push(tag);
+
+        const gap = plane(rack, skuSign(item, true), lane * 0.88, 0.34, center, y + 0.28, -0.265);
         gap.visible = !inStock(item);
         if (!gapsBySku.has(item.id)) gapsBySku.set(item.id, []);
         gapsBySku.get(item.id).push(gap);
 
-        const packageCount = Math.max(3, Math.round(lane / 0.52));
+        const outline = new THREE.LineSegments(outlineGeometry,
+          new THREE.LineBasicMaterial({ color: '#ffb078', transparent: true, opacity: 0.86, toneMapped: false }));
+        outline.position.set(center, y + 0.268, 0.048);
+        outline.visible = false;
+        rack.add(outline);
+        shelves.set(shelf, { rack, item, center, lane, y, outline });
+
+        const packageCount = Math.max(2, Math.round(lane / 0.45));
         const pitch = lane / packageCount;
         for (let col = 0; col < packageCount; col++) {
           const px = center - lane / 2 + pitch * (col + 0.5);
-          packageMesh(rack, item, px, heights[level] + 0.045, 0.29, col + level, pitch);
-          if ((col + level) % 2 === 0) packageMesh(rack, item, px, heights[level] + 0.047, -0.025, col + level + 1, pitch);
+          packageMesh(rack, item, px, y + 0.045, 0.29, col + index, pitch);
+          if ((col + index) % 2 === 0) packageMesh(rack, item, px, y + 0.047, -0.025, col + index + 1, pitch);
         }
       }
     }
@@ -859,7 +934,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     departmentMarker(section, id);
     for (const [index, offset] of [-1.63, 1.2].entries()) {
       const shelf = `${id}${index + 1}`;
-      buildShelf(section, shelf, section.x, section.z + offset, stock.filter((item) => item.shelf === shelf));
+      buildShelf(section, shelf, section.x, section.z + offset, stock.filter((item) => item.rack === shelf));
     }
   }
   installPackageBatches();
@@ -990,7 +1065,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
   function updateNavigation() {
     const intro = !activeShelf && !kioskReached;
     const shelf = activeShelf?.rack.position;
-    const goal = shelf ? { x: shelf.x, z: shelf.z + 1.18 } : intro ? targets.get('kiosk-a')?.approach : null;
+    const goal = shelf ? { x: shelf.x + activeShelf.center, z: shelf.z + 1.18 } : intro ? targets.get('kiosk-a')?.approach : null;
     if (!goal) {
       routeDashes.count = 0;
       destination.visible = false;
@@ -1072,8 +1147,12 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     const bounds = renderer.domElement.getBoundingClientRect();
     pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, -((event.clientY - bounds.top) / bounds.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(pickables, false)[0];
+    const hit = raycaster.intersectObjects([...pickables, ...compartmentPickables], false)[0];
     if (!hit) return;
+    if (hit.object.userData.compartment) {
+      inspectShelf(hit.object.userData.compartment);
+      return;
+    }
     const target = targets.get(hit.object.userData.targetId);
     if (target === nearby) onInteract(target.data);
     else selectTarget(target.data.id);
@@ -1086,10 +1165,13 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
   function keyDown(event) {
     if (isEditing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-    if (DIRECTION_KEYS[key]) {
+    if (DIRECTION_KEYS[key] && !inspectedShelf) {
       heldKeys.add(key);
       event.preventDefault();
-    } else if (key === 'e' && !event.repeat && nearby && !event.defaultPrevented) {
+    } else if (key === 'f' && !event.repeat && (inspectedShelf || nearbyShelf)) {
+      event.preventDefault();
+      inspectShelf(inspectedShelf ? null : nearbyShelf.item.shelf);
+    } else if (key === 'e' && !inspectedShelf && !event.repeat && nearby && !event.defaultPrevented) {
       event.preventDefault();
       onInteract(nearby.data);
     }
@@ -1115,17 +1197,52 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
   }
 
   function highlightShelf(id) {
-    if (activeShelf) {
-      activeShelf.outline.visible = false;
-      activeShelf.shelfLabel.visible = false;
-    }
-    activeShelf = shelves.get(String(id || '').toUpperCase()) ?? null;
+    if (activeShelf) activeShelf.outline.visible = activeShelf === inspectedShelf;
+    activeShelf = shelves.get(id) ?? null;
     navigationKey = '';
-    if (activeShelf) {
-      activeShelf.outline.visible = true;
-      activeShelf.shelfLabel.visible = true;
-    }
+    if (activeShelf) activeShelf.outline.visible = true;
     updateNavigation();
+  }
+
+  function inspectShelf(id) {
+    const previous = inspectedShelf;
+    if (previous) previous.outline.visible = previous === activeShelf;
+    inspectedShelf = shelves.get(id) ?? null;
+    cameraCut = previous?.rack !== inspectedShelf?.rack;
+    if (inspectedShelf) {
+      overview = false;
+      release();
+      inspectedShelf.outline.visible = true;
+    }
+    if (cameraCut) placeCamera();
+    onInspect(inspectedShelf?.item ?? null);
+    return Boolean(inspectedShelf);
+  }
+
+  function updateShelfProximity() {
+    const person = shopper.root.position;
+    let best = null;
+    let bestDistance = 2.05;
+    for (const entry of shelves.values()) {
+      if (entry.item.shelf !== entry.item.compartments[0]) continue;
+      const dz = person.z - entry.rack.position.z;
+      if (dz < 0.55) continue;
+      const distance = Math.hypot(person.x - entry.rack.position.x - entry.center, dz);
+      if (distance >= bestDistance) continue;
+      best = entry;
+      bestDistance = distance;
+    }
+    if (best !== nearbyShelf) {
+      nearbyShelf = best;
+      onShelfNearby(best?.item ?? null);
+    }
+    const x = Math.round((person.x + BOUNDS.x) / (2 * BOUNDS.x) * 100);
+    const y = Math.round((person.z - BOUNDS.back) / (BOUNDS.front - BOUNDS.back) * 100);
+    const coordinate = `${x}/${y}`;
+    if (coordinate !== lastMapPoint) {
+      lastMapPoint = coordinate;
+      onPosition(x, y);
+    }
   }
 
   function updatePeople(dt, time) {
@@ -1171,36 +1288,34 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
   function placeCamera(dt = 4) {
     const person = shopper.root.position;
     const narrow = camera.aspect < 1.24;
-    if (overview) {
+    let fieldOfView = narrow ? 64 : 52;
+    if (inspectedShelf) {
+      const { rack, center, lane, y } = inspectedShelf;
+      const focusHeight = THREE.MathUtils.lerp(y + 0.27, 1.34, narrow ? 0.70 : 0.89);
+      const x = rack.position.x + center - (narrow ? lane * 0.29 : 0);
+      fieldOfView = narrow ? 78 : 74;
+      cameraGoal.set(x + (narrow ? 0.06 : 0.24), focusHeight + 0.12, rack.position.z + 2.21);
+      aimGoal.set(x, focusHeight, rack.position.z + 0.38);
+    } else if (overview) {
+      fieldOfView = narrow ? 61 : 43;
       const fit = Math.max(1, 0.88 / camera.aspect);
       cameraGoal.set(3.8, (narrow ? 33 : 29.6) * fit, (narrow ? 29.8 : 23.1) * fit);
       aimGoal.set(0, 0.75, -0.25);
     } else {
-      const guided = activeShelf?.rack.position;
-      const longRoute = guided && Math.hypot(guided.x - person.x, guided.z - person.z) > 7.4;
-      const x = person.x * 0.79 + (longRoute ? (guided.x - person.x) * 0.29 : 0);
-      const z = person.z * 0.65 + (longRoute ? (guided.z - person.z) * 0.14 : 0);
-      const conversational = nearby && !longRoute ? 1 : 0;
-      conversationFrame = THREE.MathUtils.lerp(conversationFrame, conversational, 1 - Math.exp(-dt * 5));
-      cameraGoal.set(x + 3.6, (narrow ? 23.1 : 18.6) + (longRoute ? 1.7 : 0), z + (narrow ? 22 : 20.4));
-      aimGoal.set(x - 0.21, 1.08, z - 4.58);
-      if (nearby && conversationFrame > 0.01) {
+      cameraGoal.set(person.x + 1.05, 3.38, person.z + (narrow ? 4.25 : 4.05));
+      aimGoal.set(person.x + (narrow ? 0.38 : 0.72), 1.28, person.z - 2.53);
+      if (nearby) {
         const target = nearby.object.position;
-        const pairX = THREE.MathUtils.lerp(person.x, target.x, 0.47);
-        const pairZ = THREE.MathUtils.lerp(person.z, target.z, 0.47);
-        cameraGoal.set(
-          THREE.MathUtils.lerp(cameraGoal.x, pairX + 3.4, conversationFrame),
-          THREE.MathUtils.lerp(cameraGoal.y, narrow ? 15.4 : 13.1, conversationFrame),
-          THREE.MathUtils.lerp(cameraGoal.z, pairZ + (narrow ? 16.0 : 14.75), conversationFrame),
-        );
-        aimGoal.set(
-          THREE.MathUtils.lerp(aimGoal.x, pairX + 0.15, conversationFrame),
-          THREE.MathUtils.lerp(aimGoal.y, 1.32, conversationFrame),
-          THREE.MathUtils.lerp(aimGoal.z, pairZ - 1.4, conversationFrame),
-        );
+        aimGoal.x = THREE.MathUtils.lerp(aimGoal.x, target.x, 0.27);
+        aimGoal.z = THREE.MathUtils.lerp(aimGoal.z, target.z, 0.27);
       }
     }
-    const weight = 1 - Math.exp(-dt * (reducedMotion ? 14 : 5.0));
+    shopper.root.visible = !inspectedShelf;
+    ceilingFixtures.visible = !overview;
+    camera.fov = cameraCut ? fieldOfView : THREE.MathUtils.lerp(camera.fov, fieldOfView, 1 - Math.exp(-dt * 7));
+    camera.updateProjectionMatrix();
+    const weight = cameraCut ? 1 : 1 - Math.exp(-dt * (reducedMotion ? 14 : 5.0));
+    cameraCut = false;
     camera.position.lerp(cameraGoal, weight);
     aim.lerp(aimGoal, weight);
     camera.lookAt(aim);
@@ -1213,6 +1328,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     lastTime = now;
     updatePeople(dt, time);
     lookForTarget();
+    updateShelfProximity();
     if (activeShelf || !kioskReached || routeDashes.count || destination.visible) updateNavigation();
     if (nearby) {
       nearestMark.position.x = nearby.object.position.x;
@@ -1221,14 +1337,17 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     }
     for (const target of targets.values()) {
       const withinReach = target === nearby;
+      const distance = target.object.position.distanceTo(shopper.root.position);
+      const showLabel = !inspectedShelf && (overview || withinReach || distance < 10);
+      target.label.visible = showLabel;
       target.label.material.opacity = withinReach ? 1 : 0.91;
       const width = withinReach ? 3.12 : target.data.type === 'kiosk' ? 2.78 : 2.35;
       target.label.scale.set(width, width / 3.55, 1);
       if (target.prompt) {
-        target.prompt.visible = withinReach;
-        const hasIntro = target.wayfinding && !kioskReached;
+        target.prompt.visible = withinReach && !inspectedShelf;
+        const hasIntro = showLabel && target.wayfinding && !kioskReached;
         if (target.wayfinding) target.wayfinding.visible = Boolean(hasIntro);
-        target.label.visible = !withinReach && !hasIntro;
+        target.label.visible = showLabel && !withinReach && !hasIntro;
         target.prompt.scale.set(3.19, 0.9, 1);
         target.approachLight.emissiveIntensity = withinReach ? (reducedMotion ? 0.97 : 0.86 + 0.2 * Math.sin(time * 4)) : 0.29;
       }
@@ -1255,11 +1374,12 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
   return {
     selectTarget,
     highlightShelf,
+    inspectShelf,
     setDirection(direction, down) {
-      if (down) controls.add(direction);
+      if (down && !inspectedShelf) controls.add(direction);
       else controls.delete(direction);
     },
-    setOverview(enabled) { overview = Boolean(enabled); },
+    setOverview(enabled) { if (inspectedShelf) inspectShelf(); overview = Boolean(enabled); },
     setProducts(items) {
       for (const [index, raw] of items.entries()) {
         const item = normalizedProduct(raw, index);

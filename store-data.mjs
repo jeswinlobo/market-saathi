@@ -56,10 +56,18 @@ const demoPrices = {
 
 const demoOffers = { 'good-day': { price: 40, minimumBasket: 500 } };
 
-export const products = entries.map(([id, name, shelf, color, shape, available]) => ({
-  id, name, section: shelf[0], shelf, color, shape, available, price: demoPrices[id],
-  offer: demoOffers[id] ?? null,
-}));
+const nextCompartment = new Map();
+
+export const products = entries.map(([id, name, rack, color, shape, available]) => {
+  const section = rack[0];
+  const start = nextCompartment.get(section) ?? 1;
+  const compartments = Array.from({ length: 4 }, (_, index) => `${section}${start + index}`);
+  nextCompartment.set(section, start + compartments.length);
+  return {
+    id, name, section, rack, shelf: compartments[0], compartments, color, shape, available,
+    price: demoPrices[id], offer: demoOffers[id] ?? null,
+  };
+});
 
 const localized = {
   'good-day': [

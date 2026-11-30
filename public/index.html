@@ -37,7 +37,7 @@
       </section>
       <div class="store-viewport" id="store-viewport">
         <div id="store-scene" class="store-scene" tabindex="0" aria-label="3D supermarket" aria-describedby="store-controls-description"></div>
-        <p id="store-controls-description" class="visually-hidden">Use the arrow keys or W A S D to move. Approach an employee or kiosk and press E or tap Talk to speak.</p>
+        <p id="store-controls-description" class="visually-hidden">Use the arrow keys or W A S D to move. Approach an employee or kiosk and press E or tap Talk to speak. Press F near a shelf to inspect its compartments.</p>
         <div class="scene-loading" id="scene-loading"><span class="loading-mark" aria-hidden="true"><span class="icon icon-shop"></span></span><strong>Opening the supermarket</strong><p>Loading shelves and kiosks…</p></div>
         <div class="floor-status"><span class="view-label" id="view-label"><span></span> SHOPPER VIEW</span><span id="floor-context" hidden></span></div>
         <p id="notice" class="notice" role="status" hidden></p>
@@ -46,21 +46,32 @@
           <div class="world-welcome" id="scene-welcome" hidden><div><strong id="scene-greeting">Welcome</strong><span id="scene-welcome-name"></span></div><p id="scene-welcome-language"></p></div>
           <button type="button" id="scene-interact" aria-pressed="false"><span class="world-mic"><span class="icon icon-mic" aria-hidden="true"></span></span><span class="world-action"><strong id="scene-near-text">Talk to nearby staff</strong><small id="scene-near-hint">Press E or tap to start</small></span><kbd aria-hidden="true">E</kbd></button>
         </div>
+        <button type="button" class="inspect-near" id="inspect-near" hidden><kbd>F</kbd><span>Inspect shelf</span></button>
+        <aside class="compartment-card" id="compartment-card" aria-labelledby="compartment-product" hidden>
+          <header><strong id="compartment-code"></strong><span id="compartment-zone"></span><button type="button" id="compartment-close" aria-label="Exit shelf inspection">×</button></header>
+          <h2 id="compartment-product"></h2>
+          <p id="compartment-stock"></p>
+          <div id="compartment-tabs" class="compartment-tabs" role="group" aria-label="Product compartments"></div>
+        </aside>
         <p id="arrival-status" class="visually-hidden" role="status"></p>
-        <div class="scene-keys" aria-label="Keyboard controls"><span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> Move</span><span><kbd>E</kbd> Talk</span></div>
+        <div class="floor-map" aria-label="Shopper position">
+          <div class="map-heading"><span>Store map</span><span aria-label="North">N ↑</span></div>
+          <div class="map-floor" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><i id="shopper-map-dot"></i></div>
+        </div>
+        <div class="scene-keys" aria-label="Keyboard controls"><span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> Move</span><span><kbd>E</kbd> Talk</span><span><kbd>F</kbd> Inspect</span></div>
         <div class="dpad" aria-label="Touch movement controls">
           <button type="button" data-direction="up" aria-label="Move forward">↑</button><button type="button" data-direction="left" aria-label="Move left">←</button><button type="button" data-direction="down" aria-label="Move back">↓</button><button type="button" data-direction="right" aria-label="Move right">→</button>
         </div>
         <div class="directory" id="directory" hidden>
-          <header><div><h2>Shelf directory</h2><p>Select a location to see it on the store floor.</p></div><button type="button" id="directory-close" aria-label="Close shelf directory">×</button></header>
+          <header><div><h2>Shelf directory</h2><p>Select a product to inspect its compartments.</p></div><button type="button" id="directory-close" aria-label="Close shelf directory">×</button></header>
           <div id="directory-sections" class="directory-sections"></div>
         </div>
       </div>
       <nav class="departments" aria-label="Visit a department kiosk">
-        <button type="button" data-target="kiosk-a" class="dept dept-a"><span class="dept-letter">A</span><span>Snacks &amp; Bakery<small>A1 · A2</small></span></button>
-        <button type="button" data-target="kiosk-b" class="dept dept-b"><span class="dept-letter">B</span><span>Kitchen Essentials<small>B1 · B2</small></span></button>
-        <button type="button" data-target="kiosk-c" class="dept dept-c"><span class="dept-letter">C</span><span>Dry Fruits &amp; Nuts<small>C1 · C2</small></span></button>
-        <button type="button" data-target="kiosk-d" class="dept dept-d"><span class="dept-letter">D</span><span>Personal Care<small>D1 · D2</small></span></button>
+        <button type="button" data-target="kiosk-a" class="dept dept-a"><span class="dept-letter">A</span><span>Snacks &amp; Bakery<small hidden></small></span></button>
+        <button type="button" data-target="kiosk-b" class="dept dept-b"><span class="dept-letter">B</span><span>Kitchen Essentials<small hidden></small></span></button>
+        <button type="button" data-target="kiosk-c" class="dept dept-c"><span class="dept-letter">C</span><span>Dry Fruits &amp; Nuts<small hidden></small></span></button>
+        <button type="button" data-target="kiosk-d" class="dept dept-d"><span class="dept-letter">D</span><span>Personal Care<small hidden></small></span></button>
       </nav>
     </section>
 
