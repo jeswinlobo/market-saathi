@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b17">
+  <title>Mall Saathi · Staff desk</title>
+  <link rel="stylesheet" href="./staff.css">
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="/">Mall Saathi</a>
+    <div class="bar-actions"><label for="desk-language">Language</label><select id="desk-language"><option value="en">English</option><option value="kn">ಕನ್ನಡ</option></select><a id="store-link" href="/">Open store</a></div>
+  </header>
+  <main>
+    <div class="intro">
+      <div><p class="eyebrow">DEMO STORE</p><h1 id="heading">Staff desk</h1></div>
+      <p role="status" id="desk-status"></p>
+    </div>
+    <div class="panels">
+      <section class="panel" aria-labelledby="queue-heading">
+        <div class="panel-title"><h2 id="queue-heading">Help requests</h2><span id="queue-count" class="count">0</span></div>
+        <div id="queue" class="queue"></div>
+      </section>
+      <section class="panel" aria-labelledby="stock-heading">
+        <div class="panel-title"><h2 id="stock-heading">Shelf stock</h2><span id="stock-count" class="count">0</span></div>
+        <label id="search-label" for="stock-search">Find a product or shelf</label>
+        <input type="search" id="stock-search" placeholder="Good Day biscuits or A1">
+        <div id="stock-list" class="items"></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./staff.mjs"></script>
+</body>
+</html>

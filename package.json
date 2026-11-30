@@ -1,0 +1,15 @@
+{
+  "name": "mall-saathi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A multilingual voice kiosk inside a playable Three.js supermarket",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
