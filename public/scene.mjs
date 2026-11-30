@@ -95,7 +95,6 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
   let kioskReached = false;
   let overview = false;
   let inspectedShelf = null;
-  let cameraCut = false;
   let nearbyShelf = null;
   let lastMapPoint = '';
   let navigationKey = '';
@@ -1140,6 +1139,8 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     shopper.root.position.set(place.x, 0, place.z);
     shopper.root.rotation.y = Math.atan2(here.x - place.x, here.z - place.z);
     enterRange(target);
+    updateShelfProximity();
+    placeCamera(4, true);
     return true;
   }
 
@@ -1208,13 +1209,12 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     const previous = inspectedShelf;
     if (previous) previous.outline.visible = previous === activeShelf;
     inspectedShelf = shelves.get(id) ?? null;
-    cameraCut = previous?.rack !== inspectedShelf?.rack;
     if (inspectedShelf) {
       overview = false;
       release();
       inspectedShelf.outline.visible = true;
     }
-    if (cameraCut) placeCamera();
+    if (previous?.rack !== inspectedShelf?.rack) placeCamera(4, true);
     onInspect(inspectedShelf?.item ?? null);
     return Boolean(inspectedShelf);
   }
@@ -1285,7 +1285,7 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     till.motion(0, 0, time);
   }
 
-  function placeCamera(dt = 4) {
+  function placeCamera(dt = 4, cameraCut = false) {
     const person = shopper.root.position;
     const narrow = camera.aspect < 1.24;
     let fieldOfView = narrow ? 64 : 52;
@@ -1315,7 +1315,6 @@ export function mountStore({ container, products = [], onNearby = () => {}, onIn
     camera.fov = cameraCut ? fieldOfView : THREE.MathUtils.lerp(camera.fov, fieldOfView, 1 - Math.exp(-dt * 7));
     camera.updateProjectionMatrix();
     const weight = cameraCut ? 1 : 1 - Math.exp(-dt * (reducedMotion ? 14 : 5.0));
-    cameraCut = false;
     camera.position.lerp(cameraGoal, weight);
     aim.lerp(aimGoal, weight);
     camera.lookAt(aim);
